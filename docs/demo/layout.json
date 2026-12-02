@@ -1,0 +1,19 @@
+{
+  "cell": [
+    192,
+    208
+  ],
+  "rows": {
+    "idle": 6,
+    "running-right": 8,
+    "running-left": 8,
+    "waving": 4,
+    "jumping": 5,
+    "failed": 8,
+    "waiting": 6,
+    "running": 6,
+    "review": 6,
+    "look-a": 8,
+    "look-b": 8
+  }
+}

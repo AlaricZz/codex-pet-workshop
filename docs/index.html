@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f4eb">
+  <title>Codex Pet Workshop · From 3D model to desktop pet</title>
+  <meta name="description" content="Turn a Blender or glTF model into a Codex desktop pet. Try Bobbin's nine actions, explore sixteen gaze directions, or preview your own pet locally.">
+  <link rel="canonical" href="https://alariczz.github.io/codex-pet-workshop/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Codex Pet Workshop">
+  <meta property="og:description" content="Turn your 3D model into a desktop pet. Meet Bobbin and try the sprite player in your browser.">
+  <meta property="og:url" content="https://alariczz.github.io/codex-pet-workshop/">
+  <meta property="og:image" content="https://alariczz.github.io/codex-pet-workshop/demo/workshop-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Bobbin, a mint and cream cable-repair robot, waves beside the Codex Pet Workshop title.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="demo/bobbin-icon.png" type="image/png">
+  <link rel="stylesheet" href="workshop.css">
+  <script type="module" src="player.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#preview">Skip to preview</a>
+  <header class="bar wrap">
+    <a class="brand" href="./" aria-label="Codex Pet Workshop home"><span class="brandmark" aria-hidden="true"></span>Pet Workshop</a>
+    <nav aria-label="Project links">
+      <a href="https://github.com/AlaricZz/codex-pet-workshop/blob/main/docs/README.zh-CN.md" lang="zh-CN">中文指南</a>
+      <a href="https://github.com/AlaricZz/codex-pet-workshop">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="workbench" aria-labelledby="title">
+      <div class="intro">
+        <h1 id="title">Turn your 3D model into a <em>desktop pet.</em></h1>
+        <p>Render a character in Blender, then let it walk, wave and follow your cursor in Codex.</p>
+        <div class="links">
+          <a class="button primary" href="#build">Build your pet <span aria-hidden="true">↓</span></a>
+          <a class="text-link" href="https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin.zip">Download Bobbin</a>
+        </div>
+        <p class="intro-note"><span class="spool" aria-hidden="true"></span>Bobbin is an original cable-repair robot. Download its <a href="https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin-model-kit.zip">editable model kit</a> to try the workflow.</p>
+      </div>
+
+      <section class="console" id="preview" aria-label="Interactive pet preview">
+        <div class="stage" id="stage">
+          <div class="stage-head"><h2 id="pet-name">Bobbin</h2><span id="readout" aria-hidden="true">Idle</span></div>
+          <div class="field" id="field">
+            <span class="floor" aria-hidden="true"></span>
+            <canvas id="sprite" width="192" height="208" role="img" aria-label="Bobbin preview"></canvas>
+          </div>
+          <div class="stage-foot">
+            <button id="reset" type="button" hidden>Back to Bobbin</button>
+            <button id="play" type="button" aria-label="Pause animation" disabled>Pause</button>
+          </div>
+        </div>
+        <div class="controls">
+          <label for="action">Action</label>
+          <select id="action" disabled>
+            <option value="idle">Idle</option><option value="waving">Wave</option>
+            <option value="jumping">Jump</option><option value="running-right">Run right</option>
+            <option value="running-left">Run left</option><option value="running">Working</option>
+            <option value="waiting">Waiting</option><option value="review">Review</option>
+            <option value="failed">Error</option><option value="gaze">Follow cursor</option>
+          </select>
+          <label class="file-button" for="file">Open local pet</label>
+          <input id="file" type="file" accept=".zip,.webp,.png" disabled>
+          <div class="gaze" id="gaze-tools" hidden>
+            <label for="direction">Gaze direction</label>
+            <input id="direction" type="range" min="0" max="15" value="0" step="1">
+            <output for="direction" id="angle">0°</output>
+          </div>
+          <p class="help" id="notice" role="status">Open a v2 ZIP or sprite sheet. Your file stays in this browser.</p>
+          <noscript><p><a href="bobbin.gif">Watch Bobbin's animated preview</a>. Enable JavaScript to use the player.</p></noscript>
+        </div>
+      </section>
+    </section>
+
+    <section class="build" id="build" aria-labelledby="build-title">
+      <div>
+        <h2 id="build-title">Build your own</h2>
+        <p>Install Blender and the Python tool. Start with a GLB, glTF or Blender scene. Check four poses before rendering the full pet.</p>
+        <a class="text-link" href="https://github.com/AlaricZz/codex-pet-workshop#build-the-example">Setup &amp; model guide <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="terminal">
+        <div class="term-head"><span>Terminal</span><button id="copy" type="button" hidden>Copy commands</button></div>
+        <pre><code id="commands">pet-workshop init ./my-pet.glb
+pet-workshop proof ./project.json
+pet-workshop build ./project.json</code></pre>
+      </div>
+    </section>
+  </main>
+  <footer class="bar wrap">
+    <span>Bobbin by <a href="https://github.com/AlaricZz">AlaricZz</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+    <a href="https://github.com/AlaricZz/codex-pet-workshop/blob/main/LICENSE">Tool license</a>
+  </footer>
+</body>
+</html>

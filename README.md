@@ -2,11 +2,13 @@
 
 Turn a 3D model into an animated Codex desktop pet. Blender renders the poses once. The desktop pet plays a transparent WebP sprite sheet.
 
-[中文说明](docs/README.zh-CN.md) · [Download Bobbin](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin.zip)
+[**Try the interactive demo**](https://alariczz.github.io/codex-pet-workshop/) · [Download Bobbin](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin.zip) · [中文说明](docs/README.zh-CN.md)
 
 ![Bobbin, a seafoam cable-repair robot, walking, waving and looking around](docs/bobbin.gif)
 
 **Bobbin** is an original cable-repair mechanic with a swivelling monitor head, a spool of orange cable and two grippers. The example includes the editable GLB, its procedural Blender source and its joint mapping.
+
+In the browser, switch between nine actions or choose **Follow cursor** to try sixteen gaze directions. **Open local pet** previews your own v2 ZIP, PNG or WebP on your device. The player loads one sprite sheet and pauses playback while its stage is out of view.
 
 ## Try the pet
 
@@ -16,22 +18,42 @@ Turn a 3D model into an animated Codex desktop pet. Blender renders the poses on
 
 ## Build the example
 
-Install Python 3.10+ and Blender. The reference build uses Blender **5.3**, its CPU Cycles renderer, and a Python virtual environment. From this checkout:
+Install Python 3.10+ and Blender. The reference build uses Blender **5.3** and CPU Cycles.
+
+**From a release.** In a Python virtual environment, install the tool with this command. Download and unzip the [editable Bobbin kit](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin-model-kit.zip) to get its model, joint configuration, generator and artwork credit.
+
+~~~sh
+python -m pip install https://github.com/AlaricZz/codex-pet-workshop/releases/download/v0.2.0/codex_pet_workshop-0.2.0-py3-none-any.whl
+pet-workshop proof bobbin/project.json
+pet-workshop build bobbin/project.json
+~~~
+
+**From this checkout.** To edit the tool itself, run:
 
 ```sh
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install .
+pet-workshop proof examples/bobbin/project.json -o dist/bobbin-proof.png
 pet-workshop build examples/bobbin/project.json -o dist/bobbin.zip
 pet-workshop validate dist/bobbin.zip
 pet-workshop preview dist/bobbin.zip -o dist/bobbin.gif
 ```
 
-On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. If Blender is outside the usual install directories, pass `--blender "/path/to/blender"` to `build`, or set `BLENDER_BIN`. Validation, packaging and previews only need Python.
+On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. If Blender lives outside the default paths, supply `--blender PATH` to proof or build, or set `BLENDER_BIN`. Packing, validation and GIF export only need Python.
 
 ## Use your own model
 
-Put your model and a `project.json` in the same folder. A mesh with no rig is enough for the first build.
+Start with a mesh. A rig is optional. These commands create a project next to the model, render a four-pose contact sheet and build the installable ZIP.
+
+~~~sh
+pet-workshop init models/my-robot.glb --name "My Robot"
+pet-workshop proof models/project.json
+pet-workshop build models/project.json -o dist/my-robot.zip
+pet-workshop validate dist/my-robot.zip
+~~~
+
+Open `dist/my-robot-proof.png`. Check the front, the waving arm and the two side glances. If the front is wrong, edit `front` and run proof again. The proof uses the full build's camera framing and renders only four cells. Example project:
 
 ```json
 {
@@ -41,11 +63,6 @@ Put your model and a `project.json` in the same folder. A mesh with no rig is en
   "model": "my-robot.glb",
   "front": "-Y"
 }
-```
-
-```sh
-pet-workshop build path/to/project.json -o dist/my-robot.zip
-pet-workshop validate dist/my-robot.zip
 ```
 
 - **Rigid or unrigged model** — use a `.glb`, `.gltf` or `.blend`. The default motion tilts, turns and lifts the whole model. The studio fits one fixed camera across all poses. Set `front` to the direction the model faces in Blender after import (`-Y`, `+Y`, `+X` or `-X`). Blender Z is up. For multi-file glTF, keep its buffers and textures next to it.
@@ -69,6 +86,8 @@ The generator builds every mesh and material from primitives. The GLB embeds its
 python -m pip install -e .
 python -m unittest discover -s tests -v
 ```
+
+The demo is static. Run `python -m http.server --directory docs` to serve it locally. To refresh the preview atlas after editing Bobbin, run `python scripts/demo_assets.py dist/bobbin.zip`. The ZIP reader is [fflate 0.8.3](https://github.com/101arrowz/fflate), loaded on demand under its [MIT license](docs/vendor/fflate-LICENSE.txt).
 
 ## Licensing
 

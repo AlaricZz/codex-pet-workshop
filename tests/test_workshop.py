@@ -1,15 +1,19 @@
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import numpy as np
 from PIL import Image, ImageDraw
 
 from pet_workshop.atlas import package, read_archive, validate_image
-from pet_workshop.config import read_project
-from pet_workshop.layout import CELL, ROWS, SIZE, cell_box, frame_name, frames
+from pet_workshop.cli import main
+from pet_workshop.config import new_project, read_project
+from pet_workshop.layout import CELL, PROOF, ROWS, SIZE, cell_box, frame_name, frames
 from pet_workshop.sampling import reduce_frame
 
 
@@ -104,6 +108,64 @@ class WorkshopTests(unittest.TestCase):
             )
         with self.assertRaisesRegex(ValueError, "Unsafe archive path"):
             read_archive(file)
+
+    def test_init_relative_paths_and_existing_config(self):
+        model = self.root / "Mécano 02.glb"
+        model.touch()
+        project = self.root / "config" / "my.json"
+        new_project(model, project, front="+X")
+        data = json.loads(project.read_text(encoding="utf-8"))
+        self.assertEqual(data, {"id": "mecano-02", "displayName": "Mécano 02",
+                                "model": "../Mécano 02.glb", "front": "+X"})
+        self.assertEqual(read_project(project)["model"], str(model))
+        before = project.read_bytes()
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            new_project(model, project, name="Something else")
+        self.assertEqual(project.read_bytes(), before)
+        cn = self.root / "线轴机器人.glb"
+        cn.touch()
+        with redirect_stdout(StringIO()):
+            self.assertEqual(main(["init", str(cn), "--front=-X"]), 0)
+        project = read_project(self.root / "project.json")
+        self.assertEqual((project["id"], project["displayName"], project["front"]),
+                         ("my-pet", "线轴机器人", "-X"))
+
+    def test_proof_only_requests_proof_and_keeps_previous_output_on_failure(self):
+        model = self.root / "small.glb"
+        model.touch()
+        project = new_project(model, None)
+        out = self.root / "proof.png"
+
+        def fake_blender(command, check):
+            job = json.loads(Path(command[-1]).read_text(encoding="utf-8"))
+            self.assertTrue(job["proof"])
+            self.assertEqual((job["scale"], job["samples"]), (1, 4))
+            for state, index, _ in PROOF:
+                target = Path(job["frames"]) / frame_name(state, index)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                image = Image.new("RGBA", CELL)
+                image.putpixel((20, 20), (128, 64, 32, 255))
+                image.save(target)
+
+        with patch("pet_workshop.cli.find_blender", return_value="blender"), \
+                patch("pet_workshop.cli.subprocess.run", side_effect=fake_blender), \
+                redirect_stdout(StringIO()):
+            self.assertEqual(main(["proof", str(project), "-o", str(out)]), 0)
+        before = out.read_bytes()
+        with Image.open(out) as proof:
+            self.assertEqual(proof.size, (816, 260))
+            self.assertEqual(proof.getpixel((32, 32)), (128, 64, 32))
+        with redirect_stderr(StringIO()):
+            self.assertEqual(main(["proof", str(project), "-o", str(out), "--scale", "0"]), 1)
+        self.assertEqual(out.read_bytes(), before)
+
+    def test_public_player_uses_the_workshop_layout(self):
+        demo = Path(__file__).resolve().parents[1] / "docs/demo"
+        layout = json.loads((demo / "layout.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(layout["rows"].items()), list(ROWS))
+        self.assertEqual(tuple(layout["cell"]), CELL)
+        with Image.open(demo / "bobbin.webp") as sheet:
+            validate_image(sheet)
 
 
 if __name__ == "__main__":

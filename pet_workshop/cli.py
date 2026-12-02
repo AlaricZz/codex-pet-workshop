@@ -10,8 +10,8 @@ import tempfile
 from pathlib import Path
 from zipfile import BadZipFile
 
-from .atlas import make_preview, package, read_archive
-from .config import read_project
+from .atlas import make_preview, package, read_archive, write_proof
+from .config import FRONTS, MODEL_TYPES, new_project, read_project
 
 
 def find_blender(explicit):
@@ -34,11 +34,11 @@ def find_blender(explicit):
     raise ValueError("Install Blender or pass --blender PATH (or set BLENDER_BIN).")
 
 
-def build(data, args, target):
+def render(data, args, target):
     if not data.get("model"):
-        raise ValueError("build needs a model path in the project file.")
+        raise ValueError(f"{args.command} needs a model path in the project file.")
     model = Path(data["model"])
-    if not model.is_file() or model.suffix.lower() not in {".glb", ".gltf", ".blend"}:
+    if not model.is_file() or model.suffix.lower() not in MODEL_TYPES:
         raise ValueError(f"Expected a readable .glb, .gltf or .blend: {model}")
     if "timeline" in data and model.suffix.lower() != ".blend":
         raise ValueError("The timeline workflow requires a .blend scene.")
@@ -56,6 +56,7 @@ def build(data, args, target):
                     scale=args.scale,
                     samples=args.samples,
                     threads=args.threads,
+                    proof=args.command == "proof",
                 )
             ),
             encoding="utf-8",
@@ -73,7 +74,10 @@ def build(data, args, target):
             str(job),
         ]
         subprocess.run(command, check=True)
-        package(data, directory, target)
+        if args.command == "proof":
+            write_proof(directory, target)
+        else:
+            package(data, directory, target)
 
 
 def main(argv=None):
@@ -81,23 +85,38 @@ def main(argv=None):
         prog="pet-workshop", description="Build a v2 Codex desktop pet."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    cmd = commands.add_parser("init", help="Create a project from your GLB, glTF or Blender model.")
+    cmd.add_argument("model", type=Path)
+    cmd.add_argument("-o", "--output", type=Path, help="Default: project.json beside your model.")
+    cmd.add_argument("--id", help="Lowercase pet ID, e.g. cable-bot.")
+    cmd.add_argument("--name", help="Display name (defaults to the model filename stem).")
+    cmd.add_argument(
+        "--front", default="-Y", choices=sorted(FRONTS),
+        help="Facing direction after import into Blender, e.g. --front=-X.",
+    )
     for name, help_text in (
         ("build", "Render a model and package a pet."),
+        ("proof", "Render four labeled poses into a PNG before building the full pet."),
         ("pack", "Package pre-rendered RGBA PNG frames."),
     ):
         cmd = commands.add_parser(name, help=help_text)
         cmd.add_argument("project", type=Path)
-        cmd.add_argument("-o", "--output", type=Path, help="ZIP path (default: dist/PET-ID.zip)")
-        if name == "build":
+        output_help = (
+            "PNG (default: dist/PET-ID-proof.png)" if name == "proof"
+            else "ZIP (default: dist/PET-ID.zip)"
+        )
+        cmd.add_argument("-o", "--output", type=Path, help=output_help)
+        if name in {"build", "proof"}:
             cmd.add_argument("--blender", help="Path to the Blender executable.")
             cmd.add_argument(
                 "--scale",
                 type=int,
-                default=2,
-                help="Render resolution multiplier, 1–4 (default: 2).",
+                default=1 if name == "proof" else 2,
+                help="Render resolution multiplier, 1–4 (default: %(default)s).",
             )
             cmd.add_argument(
-                "--samples", type=int, default=12, help="Cycles samples per pixel (default: 12)."
+                "--samples", type=int, default=4 if name == "proof" else 12,
+                help="Cycles samples per pixel (default: %(default)s).",
             )
             cmd.add_argument(
                 "--threads", type=int, default=4, help="CPU render threads (default: 4)."
@@ -113,7 +132,10 @@ def main(argv=None):
     cmd.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "validate":
+        if args.command == "init":
+            target = new_project(args.model, args.output, args.id, args.name, args.front)
+            print(target.resolve())
+        elif args.command == "validate":
             meta, _ = read_archive(args.archive)
             print(f"OK: {meta['displayName']} — v2, 73 populated frames, 15 empty cells.")
         elif args.command == "preview":
@@ -126,17 +148,20 @@ def main(argv=None):
             print(args.output.resolve())
         else:
             project = read_project(args.project)
-            target = args.output or Path("dist") / (project["id"] + ".zip")
+            proof = args.command == "proof"
+            suffix = ".png" if proof else ".zip"
+            filename = project["id"] + ("-proof.png" if proof else ".zip")
+            target = args.output or Path("dist") / filename
             inputs = [
                 args.project,
                 *(Path(project[k]) for k in ("model", "credits") if k in project),
             ]
-            if target.suffix.lower() != ".zip" or any(
+            if target.suffix.lower() != suffix or any(
                 target.resolve() == p.resolve() for p in inputs
             ):
-                raise ValueError("Choose a .zip output path different from all project inputs.")
-            if args.command == "build":
-                build(project, args, target)
+                raise ValueError(f"Choose a {suffix} output path different from all project inputs.")
+            if args.command in {"build", "proof"}:
+                render(project, args, target)
             else:
                 package(project, args.frames, target)
             print(target.resolve())

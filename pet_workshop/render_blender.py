@@ -11,7 +11,7 @@ from mathutils import Euler, Matrix, Vector
 # Share only the dependency-free layout and motion code with Blender's Python.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 try:
-    from pet_workshop.layout import CELL, frame_name, frames
+    from pet_workshop.layout import CELL, PROOF, frame_name, frames
     from pet_workshop.motion import pose
 finally:
     sys.path.pop(0)
@@ -43,8 +43,17 @@ def load_model(project):
     for obj in original:
         if obj.type in {"LIGHT", "CAMERA"}:
             obj.hide_render = True
+
+    def visible_objects(layer):
+        if not layer.exclude and not layer.collection.hide_render:
+            yield from layer.collection.objects
+            for child in layer.children:
+                yield from visible_objects(child)
+
+    visible = set(visible_objects(bpy.context.view_layer.layer_collection))
     meshes = [
-        o for o in original if o.type == "MESH" and not o.hide_render and len(o.data.vertices)
+        o for o in original
+        if o in visible and o.type == "MESH" and not o.hide_render and len(o.data.vertices)
     ]
     if not meshes:
         raise ValueError(f"No renderable meshes in {model.name}.")
@@ -76,7 +85,9 @@ def load_model(project):
     for role, name in project.get("joints", {}).items():
         if name not in names:
             raise ValueError(
-                f"Missing joint object {name!r} for {role}; check the Blender Outliner."
+                f"Missing joint object {name!r} for {role}. "
+                "Use the exact object or pivot name from the Blender Outliner. "
+                "For armature bones use a .blend timeline."
             )
         obj = names[name]
         joints[role] = (obj, obj.matrix_basis.copy(), obj.matrix_world.to_quaternion())
@@ -174,7 +185,10 @@ def main():
     scene, meshes, mover, joints = load_model(project)
     studio(scene, job)
     fit_camera(scene, project, meshes, mover, joints)
+    subset = {(state, index) for state, index, _ in PROOF} if job.get("proof") else None
     for _, state, index, count in frames():
+        if subset is not None and (state, index) not in subset:
+            continue
         set_pose(scene, project, mover, joints, state, index, count)
         target = folder / frame_name(state, index)
         target.parent.mkdir(parents=True, exist_ok=True)

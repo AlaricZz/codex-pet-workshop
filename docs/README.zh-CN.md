@@ -2,9 +2,11 @@
 
 用 Blender 将自己的模型渲染成 Codex 桌宠，也可以直接把其他软件导出的透明 PNG 打成安装包。桌面端播放一张 WebP 图集。示例 Bobbin 是原创的线缆检修机甲，场景中的几何体和材质均可编辑。
 
-[English](../README.md) · [下载 Bobbin 安装包](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin.zip)
+[**在线试玩**](https://alariczz.github.io/codex-pet-workshop/) · [下载 Bobbin 安装包](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin.zip) · [English](../README.md)
 
 ![Bobbin 桌宠动作预览](bobbin.gif)
+
+在演示页切换 9 种动作，选 **Follow cursor** 后移动鼠标、轻点舞台或用方向滑块测试 16 个视线方位。**Open local pet** 可以打开自己制作的 v2 ZIP 或透明 PNG、WebP 图集，文件在浏览器本地读取。
 
 ## 直接安装
 
@@ -18,6 +20,7 @@
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install .
+pet-workshop proof examples/bobbin/project.json -o dist/bobbin-proof.png
 pet-workshop build examples/bobbin/project.json -o dist/bobbin.zip
 pet-workshop validate dist/bobbin.zip
 pet-workshop preview dist/bobbin.zip -o dist/bobbin.gif
@@ -27,7 +30,21 @@ Windows PowerShell 使用 `.venv\Scripts\Activate.ps1` 激活环境，Blender �
 
 ## 更换模型
 
-把自己的 `my-robot.glb` 和下方 `project.json` 放在同一个目录。运行 `pet-workshop build 目录/project.json -o dist/my-robot.zip`。
+若只想制作自己的角色，在 Python 虚拟环境里运行下面的命令即可安装工具。也可以先解压 [Bobbin 可编辑模型包](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin-model-kit.zip)，用其中的 `bobbin/project.json` 试渲染。
+
+~~~sh
+python -m pip install https://github.com/AlaricZz/codex-pet-workshop/releases/download/v0.2.0/codex_pet_workshop-0.2.0-py3-none-any.whl
+~~~
+
+准备好自己的模型后运行下面三步。
+
+```sh
+pet-workshop init models/my-robot.glb --name "我的机甲"
+pet-workshop proof models/project.json
+pet-workshop build models/project.json -o dist/my-robot.zip
+```
+
+`init` 在模型旁创建配置。打开 `dist/my-robot-proof.png` 可以看到正面、挥手、向左看和向右看四张试片。试片使用成品的取景范围。如果朝向有误，修改配置里的 `front` 并重跑 `proof`。配置示例如下。
 
 ```json
 {

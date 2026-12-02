@@ -16,6 +16,12 @@ ROWS = (
     ("look-b", 8),
 )
 SIZE = (COLUMNS * CELL[0], len(ROWS) * CELL[1])
+PROOF = (
+    ("idle", 0, "Front / idle"),
+    ("waving", 2, "Wave"),
+    ("look-b", 4, "Look left"),
+    ("look-a", 4, "Look right"),
+)
 
 
 def frames():

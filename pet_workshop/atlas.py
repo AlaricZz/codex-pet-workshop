@@ -7,10 +7,10 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from .config import check_metadata, manifest
-from .layout import CELL, COLUMNS, ROWS, SIZE, cell_box, frame_name, frames
+from .layout import CELL, COLUMNS, PROOF, ROWS, SIZE, cell_box, frame_name, frames
 from .sampling import reduce_frame
 
 MAX_SHEET = 20 * 1024 * 1024
@@ -137,4 +137,31 @@ def make_preview(package_path, output):
             disposal=2,
             optimize=True,
         )
+        os.replace(candidate, output)
+
+
+def write_proof(folder, output):
+    margin, gap, caption = 12, 8, 28
+    width, height = CELL
+    board = Image.new(
+        "RGB", (margin * 2 + len(PROOF) * (width + gap) - gap, margin * 2 + height + caption),
+        "#142c2b",
+    )
+    draw = ImageDraw.Draw(board)
+    for i, (state, index, label) in enumerate(PROOF):
+        x = margin + i * (width + gap)
+        with Image.open(folder / frame_name(state, index)) as image:
+            frame = reduce_frame(image)
+        alpha = frame.getchannel("A")
+        if alpha.getbbox() is None or alpha.getextrema() == (255, 255):
+            raise ValueError(
+                f"{state}/{index:02d}: expected a visible pet on a transparent background."
+            )
+        draw.rectangle((x, margin, x + width - 1, margin + height - 1), fill="#294846")
+        board.paste(frame, (x, margin), alpha)
+        draw.text((x + 3, margin + height + 6), label, fill="#f1f5e4")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        candidate = Path(tmp) / "proof.png"
+        board.save(candidate)
         os.replace(candidate, output)

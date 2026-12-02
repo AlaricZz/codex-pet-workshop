@@ -1,13 +1,56 @@
 """Read a portable project file. Asset paths are relative to that file."""
 
 import json
+import os
 import re
+import unicodedata
 from pathlib import Path
 
 from .layout import ROWS
 
 ROLES = {"head", "arm_l", "arm_r", "forearm_l", "forearm_r", "leg_l", "leg_r", "shin_l", "shin_r"}
 FRONTS = {"-Y", "+Y", "-X", "+X"}
+MODEL_TYPES = {".glb", ".gltf", ".blend"}
+
+
+def new_project(model, output, slug=None, name=None, front="-Y"):
+    model = model.resolve()
+    if not model.is_file() or model.suffix.lower() not in MODEL_TYPES:
+        raise ValueError(f"Choose an existing .glb, .gltf or .blend model: {model}")
+    if front not in FRONTS:
+        raise ValueError("front must be -Y, +Y, -X or +X in Blender coordinates.")
+    output = (output or model.with_name("project.json")).absolute()
+    if output.suffix.lower() != ".json":
+        raise ValueError("Choose a .json project path.")
+    title = re.sub(r"[_-]+", " ", model.stem).strip()
+    ascii_name = unicodedata.normalize("NFKD", model.stem).encode("ascii", "ignore").decode()
+    default_id = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")[:64].rstrip("-")
+    try:
+        model_path = Path(os.path.relpath(model, output.parent)).as_posix()
+    except ValueError:  # Windows drives may not share a relative path.
+        model_path = model.as_posix()
+    project = {
+        "id": slug if slug is not None else default_id or "my-pet",
+        "displayName": name if name is not None else title or "My Pet",
+        "model": model_path,
+        "front": front,
+    }
+    check_metadata(project)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        stream = output.open("x", encoding="utf-8")
+    except FileExistsError:
+        raise ValueError(
+            f"{output} already exists. Use it as-is or choose another path with -o."
+        ) from None
+    try:
+        with stream:
+            json.dump(project, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+    except OSError:
+        output.unlink(missing_ok=True)
+        raise
+    return output
 
 
 def check_metadata(data):
