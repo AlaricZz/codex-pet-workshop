@@ -1,0 +1,5 @@
+Bobbin — an original cable-repair robot by AlaricZz, 2026.
+Model, materials and example pet artwork: Creative Commons Attribution 4.0 International.
+Project: https://github.com/AlaricZz/codex-pet-workshop
+License: https://creativecommons.org/licenses/by/4.0/
+If you adapt and redistribute Bobbin, credit AlaricZz, link the license and describe your changes.

@@ -1,0 +1,19 @@
+{
+  "id": "bobbin",
+  "displayName": "Bobbin",
+  "description": "A small cable-repair mechanic with a spool on its back.",
+  "model": "bobbin.glb",
+  "front": "-Y",
+  "credits": "CREDITS.txt",
+  "joints": {
+    "head": "Head swivel",
+    "arm_l": "Shoulder L",
+    "forearm_l": "Elbow L",
+    "arm_r": "Shoulder R",
+    "forearm_r": "Elbow R",
+    "leg_l": "Hip L",
+    "shin_l": "Knee L",
+    "leg_r": "Hip R",
+    "shin_r": "Knee R"
+  }
+}
