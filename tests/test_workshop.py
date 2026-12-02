@@ -26,7 +26,7 @@ class WorkshopTests(unittest.TestCase):
     def test_external_frames_and_failed_rebuild(self):
         project = {"id": "test-scout", "displayName": "Test Scout"}
         credits = self.root / "art.txt"
-        credits.write_text("Sample credit\n", encoding="utf-8")
+        credits.write_bytes(b"Sample credit\r\nSecond line\n")
         project["credits"] = str(credits)
         folder = self.root / "renders"
         for row, state, col, _ in frames():
@@ -44,7 +44,7 @@ class WorkshopTests(unittest.TestCase):
             x, y, _, _ = cell_box(row, col)
             self.assertEqual(atlas.getpixel((x + 31, y + 52)), (row + 1, col + 1, 111, 255))
         with ZipFile(output) as z:
-            self.assertEqual(z.read("test-scout/CREDITS.txt"), b"Sample credit\n")
+            self.assertEqual(z.read("test-scout/CREDITS.txt"), credits.read_bytes())
         before = output.read_bytes()
         package(project, folder, output)
         self.assertEqual(output.read_bytes(), before)
