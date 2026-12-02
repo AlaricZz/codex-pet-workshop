@@ -23,7 +23,7 @@ Install Python 3.10+ and Blender. The reference build uses Blender **5.3** and C
 **From a release.** In a Python virtual environment, install the tool with this command. Download and unzip the [editable Bobbin kit](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin-model-kit.zip) to get its model, joint configuration, generator and artwork credit.
 
 ~~~sh
-python -m pip install https://github.com/AlaricZz/codex-pet-workshop/releases/download/v0.2.0/codex_pet_workshop-0.2.0-py3-none-any.whl
+python -m pip install https://github.com/AlaricZz/codex-pet-workshop/releases/download/v0.2.1/codex_pet_workshop-0.2.1-py3-none-any.whl
 pet-workshop proof bobbin/project.json
 pet-workshop build bobbin/project.json
 ~~~
@@ -44,7 +44,7 @@ On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. If Blender
 
 ## Use your own model
 
-Start with a mesh. A rig is optional. These commands create a project next to the model, render a four-pose contact sheet and build the installable ZIP.
+Start with a mesh. A rig is optional. These commands create a project next to the model, render a four-pose contact sheet and build the installable ZIP. New IDs retain a stable suffix when a filename contains characters such as Chinese or Japanese. Existing projects keep the ID in their JSON.
 
 ~~~sh
 pet-workshop init models/my-robot.glb --name "My Robot"
@@ -72,6 +72,8 @@ Open `dist/my-robot-proof.png`. Check the front, the waving arm and the two side
 
 The default render is 384 × 416 per pose with 12 samples and four CPU threads. For a draft, use `--scale 1 --samples 3`. For a larger source render, use `--scale 4`. The installed atlas always uses 192 × 208 cells. [Output and layout details](docs/frames.md)
 
+The importer checks external glTF textures and buffers before rendering. Blender collection instances contribute their placed geometry to the camera framing. In a timeline project, cells that reference the same Blender frame share one render per build.
+
 ## Regenerate the demo model
 
 ```sh
@@ -83,11 +85,13 @@ The generator builds every mesh and material from primitives. The GLB embeds its
 ## Development
 
 ```sh
-python -m pip install -e .
+python -m pip install -e ".[release]"
 python -m unittest discover -s tests -v
 ```
 
 The demo is static. Run `python -m http.server --directory docs` to serve it locally. To refresh the preview atlas after editing Bobbin, run `python scripts/demo_assets.py dist/bobbin.zip`. The ZIP reader is [fflate 0.8.3](https://github.com/101arrowz/fflate), loaded on demand under its [MIT license](docs/vendor/fflate-LICENSE.txt).
+
+CI installs the wheel into a fresh environment and uses Blender to render, package and validate a two-pose fixture and Bobbin. To assemble release downloads, place the built wheel and Bobbin ZIP together and run `python scripts/release_assets.py path/to/wheel.whl --tag v0.2.1`. The script checks the wheel name, embedded metadata and release version before creating the model kit and checksums.
 
 ## Licensing
 

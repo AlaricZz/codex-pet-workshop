@@ -33,7 +33,7 @@ Windows PowerShell 使用 `.venv\Scripts\Activate.ps1` 激活环境，Blender �
 若只想制作自己的角色，在 Python 虚拟环境里运行下面的命令即可安装工具。也可以先解压 [Bobbin 可编辑模型包](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin-model-kit.zip)，用其中的 `bobbin/project.json` 试渲染。
 
 ~~~sh
-python -m pip install https://github.com/AlaricZz/codex-pet-workshop/releases/download/v0.2.0/codex_pet_workshop-0.2.0-py3-none-any.whl
+python -m pip install https://github.com/AlaricZz/codex-pet-workshop/releases/download/v0.2.1/codex_pet_workshop-0.2.1-py3-none-any.whl
 ~~~
 
 准备好自己的模型后运行下面三步。
@@ -58,5 +58,7 @@ pet-workshop build models/project.json -o dist/my-robot.zip
 没有骨架的模型也能使用整体转身、侧倾和跳动。若头、手、腿是独立零件，可参考 [Bobbin 的关节配置](../examples/bobbin/project.json)，将对应的转轴对象填入 `joints`。若是带骨骼的角色，可以将自己的动作放在 `.blend` 的时间线上，在 `timeline` 中指定帧号。模型的正面按导入 Blender 后的坐标填写，支持 `-Y`、`+Y`、`-X`、`+X`，上方为 Z 轴。
 
 已有透明帧时可运行 `pet-workshop pack project.json frames -o dist/my-robot.zip`。完整帧顺序、命名和时间线示例见[帧布局说明](frames.md)。
+
+中文模型名会生成带稳定后缀的 ID。渲染前会检查 glTF 的外部贴图和缓冲文件。`.blend` 支持按集合实例的实际位置取景，同一时间线帧在一次构建内只渲染一次。`validate` 会指出几乎透明或过小的帧，微型像素宠仍可正常打包。
 
 工具代码和文档使用 [GPL-3.0-or-later](../LICENSE)。Bobbin 的模型、材质和画面使用 [CC BY 4.0](../examples/bobbin/LICENSE)，可商用，分发时须保留[署名](../examples/bobbin/CREDITS.txt)并说明改动。自己制作的角色按该角色的素材权利分发。

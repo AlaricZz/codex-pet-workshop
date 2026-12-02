@@ -12,6 +12,8 @@ from zipfile import BadZipFile
 
 from .atlas import make_preview, package, read_archive, write_proof
 from .config import FRONTS, MODEL_TYPES, new_project, read_project
+from .gltf import check_resources
+from .layout import frame_groups
 
 
 def find_blender(explicit):
@@ -44,6 +46,8 @@ def render(data, args, target):
         raise ValueError("The timeline workflow requires a .blend scene.")
     if not 1 <= args.scale <= 4 or args.samples < 1 or args.threads < 1:
         raise ValueError("Choose scale 1–4 and positive sample and thread counts.")
+    if model.suffix.lower() != ".blend":
+        check_resources(model)
     renderer = Path(__file__).with_name("render_blender.py")
     with tempfile.TemporaryDirectory(prefix="pet-workshop-") as tmp:
         job = Path(tmp) / "job.json"
@@ -74,10 +78,11 @@ def render(data, args, target):
             str(job),
         ]
         subprocess.run(command, check=True)
+        groups = frame_groups(data.get("timeline"), proof=args.command == "proof")
         if args.command == "proof":
-            write_proof(directory, target)
+            write_proof(directory, target, groups=groups)
         else:
-            package(data, directory, target)
+            package(data, directory, target, groups=groups)
 
 
 def main(argv=None):
@@ -136,8 +141,11 @@ def main(argv=None):
             target = new_project(args.model, args.output, args.id, args.name, args.front)
             print(target.resolve())
         elif args.command == "validate":
-            meta, _ = read_archive(args.archive)
-            print(f"OK: {meta['displayName']} — v2, 73 populated frames, 15 empty cells.")
+            warnings = []
+            meta, _ = read_archive(args.archive, visibility_warnings=warnings)
+            for warning in warnings:
+                print(f"Visibility warning: {warning}", file=sys.stderr)
+            print(f"OK: {meta['displayName']} — v2, all 73 required frames present.")
         elif args.command == "preview":
             if (
                 args.output.suffix.lower() != ".gif"

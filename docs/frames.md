@@ -1,6 +1,6 @@
 # Frame and timeline reference
 
-The v2 sheet is **1536 × 2288**, with eight columns, eleven rows and **192 × 208** pixels per cell. Fill the required cells left to right. Leave the remaining fifteen completely transparent. A package contains one pet directory with `pet.json`, `spritesheet.webp` and optional `CREDITS.txt`.
+The v2 sheet is **1536 × 2288**, with eight columns, eleven rows and **192 × 208** pixels per cell. Fill the 73 required cells left to right. Workshop builds leave the other fifteen transparent. Imported sheets may also contain an optional pose at `idle/06`. The fourteen remaining cells must be transparent. A package contains one pet directory with `pet.json`, `spritesheet.webp` and optional `CREDITS.txt`.
 
 | Row | Frame directory | Count | Motion |
 | --- | --- | ---: | --- |
@@ -17,6 +17,10 @@ The v2 sheet is **1536 × 2288**, with eight columns, eleven rows and **192 × 2
 | 10 | look-b | 8 | Gaze from 180° through 337.5° |
 
 Gaze is clockwise in screen space. Index 0 looks up, 4 right, 8 down and 12 left. A full set has 73 images. Keep one camera, canvas size and baseline across states.
+
+The browser preview measures from the center of the sprite rectangle. Small movements near the center hold a neutral pose. A three-degree margin at sector boundaries keeps the head steady as the pointer moves or drags. The native desktop app controls its own hover, drag and gaze behavior.
+
+`validate` prints a visibility warning for a frame whose peak alpha is below 32/255 or that has fewer than 16 pixels at or above that alpha. These warnings are advisory. Structural errors still cause a nonzero exit status.
 
 ## Using a Blender timeline
 

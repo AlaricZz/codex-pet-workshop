@@ -1,5 +1,6 @@
 """Read a portable project file. Asset paths are relative to that file."""
 
+import hashlib
 import json
 import os
 import re
@@ -13,6 +14,19 @@ FRONTS = {"-Y", "+Y", "-X", "+X"}
 MODEL_TYPES = {".glb", ".gltf", ".blend"}
 
 
+def default_pet_id(stem):
+    name = unicodedata.normalize("NFKC", stem).casefold()
+    folded = "".join(
+        char for char in unicodedata.normalize("NFKD", name) if not unicodedata.combining(char)
+    )
+    slug = re.sub(r"[^a-z0-9]+", "-", folded).strip("-")
+    if slug and folded.isascii() and len(slug) <= 64:
+        return slug
+    # Keep IDs portable across filesystems and distinct when transliteration loses a name.
+    suffix = hashlib.sha256(name.encode("utf-8")).hexdigest()[:12]
+    return f"{(slug[:51].rstrip('-') or 'pet')}-{suffix}"
+
+
 def new_project(model, output, slug=None, name=None, front="-Y"):
     model = model.resolve()
     if not model.is_file() or model.suffix.lower() not in MODEL_TYPES:
@@ -23,14 +37,12 @@ def new_project(model, output, slug=None, name=None, front="-Y"):
     if output.suffix.lower() != ".json":
         raise ValueError("Choose a .json project path.")
     title = re.sub(r"[_-]+", " ", model.stem).strip()
-    ascii_name = unicodedata.normalize("NFKD", model.stem).encode("ascii", "ignore").decode()
-    default_id = re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")[:64].rstrip("-")
     try:
         model_path = Path(os.path.relpath(model, output.parent)).as_posix()
     except ValueError:  # Windows drives may not share a relative path.
         model_path = model.as_posix()
     project = {
-        "id": slug if slug is not None else default_id or "my-pet",
+        "id": slug if slug is not None else default_pet_id(model.stem),
         "displayName": name if name is not None else title or "My Pet",
         "model": model_path,
         "front": front,

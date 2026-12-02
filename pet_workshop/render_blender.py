@@ -11,7 +11,7 @@ from mathutils import Euler, Matrix, Vector
 # Share only the dependency-free layout and motion code with Blender's Python.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 try:
-    from pet_workshop.layout import CELL, PROOF, frame_name, frames
+    from pet_workshop.layout import CELL, frame_groups, frame_name
     from pet_workshop.motion import pose
 finally:
     sys.path.pop(0)
@@ -23,12 +23,91 @@ def empty(scene, name):
     return obj
 
 
-def bounds(meshes):
+def visible_objects(layer):
+    if not layer.exclude and not layer.collection.hide_render:
+        yield from layer.collection.objects
+        for child in layer.children:
+            yield from visible_objects(child)
+
+
+def collection_members(collection, seen):
+    if collection in seen or collection.hide_render:
+        return
+    seen.add(collection)
+    for obj in collection.objects:
+        if not obj.hide_render:
+            yield obj
+            if obj.instance_type == "COLLECTION" and obj.instance_collection:
+                yield from collection_members(obj.instance_collection, seen)
+    for child in collection.children:
+        yield from collection_members(child, seen)
+
+
+def mesh_placements():
     deps = bpy.context.evaluated_depsgraph_get()
-    for obj in meshes:
-        evaluated = obj.evaluated_get(deps)
-        for corner in evaluated.bound_box:
-            yield evaluated.matrix_world @ Vector(corner)
+    direct = set(visible_objects(bpy.context.view_layer.layer_collection))
+    for obj in direct:
+        if obj.type == "MESH" and not obj.hide_render:
+            mesh = obj.evaluated_get(deps)
+            if not mesh.is_instancer or mesh.show_instancer_for_render:
+                yield mesh, mesh.matrix_world
+    members = {}
+    for placement in deps.object_instances:
+        if not placement.is_instance or placement.object.type != "MESH":
+            continue
+        mesh, owner = placement.object, placement.parent.original
+        if mesh.hide_render or owner not in direct or owner.hide_render:
+            continue
+        collection = owner.instance_collection
+        if owner.instance_type == "COLLECTION" and collection:
+            if collection not in members:
+                members[collection] = set(collection_members(collection, set()))
+            if mesh.original not in members[collection]:
+                continue
+        yield mesh, placement.matrix_world
+
+
+def bounds():
+    for mesh, matrix in mesh_placements():
+        if len(mesh.data.vertices):
+            for corner in mesh.bound_box:
+                yield matrix @ Vector(corner)
+
+
+def included_collection(layer):
+    if layer.exclude:
+        return None
+    source = layer.collection
+    for child in layer.children:
+        branch = included_collection(child)
+        if branch != child.collection:
+            # Collection instances do not inherit view-layer exclusions.
+            if source == layer.collection:
+                source = layer.collection.copy()
+            source.children.unlink(child.collection)
+            if branch is not None:
+                source.children.link(branch)
+    return source
+
+
+def wrap_instances(scene):
+    # Move the assembly as a whole. Parenting a visible prototype and its instancer
+    # separately applies normalization twice to the instanced copy.
+    source = bpy.data.collections.new("Workshop source assembly")
+    for layer in bpy.context.view_layer.layer_collection.children:
+        branch = included_collection(layer)
+        if branch is not None:
+            source.children.link(branch)
+    for obj in scene.collection.objects:
+        source.objects.link(obj)
+    for child in list(scene.collection.children):
+        scene.collection.children.unlink(child)
+    for obj in list(scene.collection.objects):
+        scene.collection.objects.unlink(obj)
+    placement = empty(scene, "Workshop assembly")
+    placement.instance_type = "COLLECTION"
+    placement.instance_collection = source
+    return placement
 
 
 def load_model(project):
@@ -37,42 +116,34 @@ def load_model(project):
         bpy.ops.wm.open_mainfile(filepath=str(model), load_ui=False, use_scripts=False)
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.gltf(filepath=str(model))
+        if "FINISHED" not in bpy.ops.import_scene.gltf(filepath=str(model)):
+            raise ValueError(f"Blender could not import {model.name}.")
     scene = bpy.context.scene
     original = list(scene.objects)
     for obj in original:
-        if obj.type in {"LIGHT", "CAMERA"}:
+        if obj.type in {"LIGHT", "CAMERA"} and obj.is_editable:
             obj.hide_render = True
 
-    def visible_objects(layer):
-        if not layer.exclude and not layer.collection.hide_render:
-            yield from layer.collection.objects
-            for child in layer.children:
-                yield from visible_objects(child)
-
-    visible = set(visible_objects(bpy.context.view_layer.layer_collection))
-    meshes = [
-        o for o in original
-        if o in visible and o.type == "MESH" and not o.hide_render and len(o.data.vertices)
-    ]
-    if not meshes:
-        raise ValueError(f"No renderable meshes in {model.name}.")
     if "timeline" in project:
         scene.frame_set(project["timeline"]["idle"][0])
     bpy.context.view_layer.update()
-    corners = list(bounds(meshes))
+    corners = list(bounds())
+    if not corners:
+        raise ValueError(f"No renderable meshes in {model.name}.")
     lo = Vector([min(p[i] for p in corners) for i in range(3)])
     hi = Vector([max(p[i] for p in corners) for i in range(3)])
     span = max(hi - lo)
     if span < 1e-8 or not math.isfinite(span):
         raise ValueError("The model has empty or invalid bounds.")
     center = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    visible = set(visible_objects(bpy.context.view_layer.layer_collection))
+    wrapped = any(o.instance_type == "COLLECTION" or o.library for o in visible)
+    roots = [wrap_instances(scene)] if wrapped else [o for o in original if not o.parent]
     mover = empty(scene, "Workshop motion")
     normal = empty(scene, "Workshop normalization")
     normal.parent = mover
-    for obj in original:
-        if obj.parent is None:
-            obj.parent = normal
+    for obj in roots:
+        obj.parent = normal
     angle = {"-Y": 0, "+Y": 180, "+X": -90, "-X": 90}[project.get("front", "-Y")]
     normal.matrix_basis = (
         Matrix.Scale(2.6 / span, 4)
@@ -90,8 +161,11 @@ def load_model(project):
                 "For armature bones use a .blend timeline."
             )
         obj = names[name]
-        joints[role] = (obj, obj.matrix_basis.copy(), obj.matrix_world.to_quaternion())
-    return scene, meshes, mover, joints
+        axes = obj.matrix_world.to_quaternion()
+        if wrapped:
+            axes = normal.matrix_world.to_quaternion() @ axes
+        joints[role] = (obj, obj.matrix_basis.copy(), axes)
+    return scene, mover, joints
 
 
 def set_pose(scene, project, mover, joints, state, index, count):
@@ -154,15 +228,16 @@ def studio(scene, job):
     area(scene, "Rim", (1.8, 3, 4.2), 490, 3.0, (0.90, 1, 0.97))
 
 
-def fit_camera(scene, project, meshes, mover, joints):
+def fit_camera(scene, project, mover, joints, groups):
     direction = Vector((0.155, -1.0, 0.12)).normalized()
     orientation = (-direction).to_track_quat("-Z", "Y")
     right = orientation @ Vector((1, 0, 0))
     up = orientation @ Vector((0, 1, 0))
     left, bottom, rightmost, top = math.inf, math.inf, -math.inf, -math.inf
-    for _, state, index, count in frames():
+    for group in groups:
+        _, state, index, count = group[0]
         set_pose(scene, project, mover, joints, state, index, count)
-        for p in bounds(meshes):
+        for p in bounds():
             x, y = right.dot(p), up.dot(p)
             left, rightmost = min(left, x), max(rightmost, x)
             bottom, top = min(bottom, y), max(top, y)
@@ -182,13 +257,14 @@ def fit_camera(scene, project, meshes, mover, joints):
 def main():
     job = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text(encoding="utf-8"))
     project, folder = job["project"], Path(job["frames"])
-    scene, meshes, mover, joints = load_model(project)
+    scene, mover, joints = load_model(project)
     studio(scene, job)
-    fit_camera(scene, project, meshes, mover, joints)
-    subset = {(state, index) for state, index, _ in PROOF} if job.get("proof") else None
-    for _, state, index, count in frames():
-        if subset is not None and (state, index) not in subset:
-            continue
+    groups = frame_groups(project.get("timeline"))
+    fit_camera(scene, project, mover, joints, groups)
+    if job.get("proof"):
+        groups = frame_groups(project.get("timeline"), proof=True)
+    for group in groups:
+        _, state, index, count = group[0]
         set_pose(scene, project, mover, joints, state, index, count)
         target = folder / frame_name(state, index)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -196,6 +272,7 @@ def main():
         bpy.ops.render.render(write_still=True)
         if index == 0:
             print(f"Rendered {state}", flush=True)
+    print(f"Rendered {len(groups)} source poses for {sum(map(len, groups))} atlas cells.", flush=True)
 
 
 if __name__ == "__main__":

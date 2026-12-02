@@ -101,7 +101,9 @@ export async function readLocal(file, cell, rows) {
           if (visible && transparent) break;
         }
       }
-      if ((col < count && !(visible && transparent)) || (col >= count && visible)) {
+      const optionalIdle = row === 0 && col === 6;
+      if ((col < count && !visible) || (visible && !transparent)
+          || (col >= count && !optionalIdle && visible)) {
         throw new Error(state + "/" + String(col).padStart(2, "0") + ": check the frame and its transparency.");
       }
     }

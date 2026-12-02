@@ -10,32 +10,49 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 from PIL import Image, ImageDraw
 
 from .config import check_metadata, manifest
-from .layout import CELL, COLUMNS, PROOF, ROWS, SIZE, cell_box, frame_name, frames
+from .layout import (
+    CELL, COLUMNS, OPTIONAL_IDLE_CELL, PROOF, ROWS, SIZE, cell_box, frame_groups, frame_name,
+)
 from .sampling import reduce_frame
 
 MAX_SHEET = 20 * 1024 * 1024
 
 
-def validate_image(image):
+def validate_image(image, *, visibility_warnings=None):
     if image.size != SIZE or image.mode != "RGBA":
         raise ValueError(
             f"Expected a transparent RGBA v2 sheet at {SIZE}, got {image.size} {image.mode}."
         )
     alpha = image.getchannel("A")
     for row, (state, count) in enumerate(ROWS):
+        faint, tiny = [], []
         for col in range(COLUMNS):
             cell = alpha.crop(cell_box(row, col))
-            occupied = cell.getbbox() is not None
-            if occupied != (col < count):
+            minimum, maximum = cell.getextrema()
+            occupied = maximum > 0
+            if (row, col) != OPTIONAL_IDLE_CELL and occupied != (col < count):
                 problem = "empty required frame" if col < count else "nonempty unused cell"
                 raise ValueError(f"{state}/{col:02d}: {problem}.")
-            if occupied and cell.getextrema() == (255, 255):
+            if minimum == 255:
                 raise ValueError(f"{state}/{col:02d}: the frame needs a transparent background.")
+            if occupied and visibility_warnings is not None:
+                if maximum < 32:
+                    faint.append(col)
+                elif sum(cell.histogram()[32:]) < 16:
+                    tiny.append(col)
+        if visibility_warnings is not None:
+            for indices, reason in (
+                (faint, "nearly transparent (peak alpha below 32/255)"),
+                (tiny, "tiny silhouette (fewer than 16 pixels at alpha 32/255 or higher)"),
+            ):
+                if indices:
+                    cells = ", ".join(f"{i:02d}" for i in indices)
+                    visibility_warnings.append(f"{state} [{cells}]: {reason}.")
 
 
-def assemble(directory):
-    atlas = Image.new("RGBA", SIZE)
-    for row, state, col, _ in frames():
+def rendered_images(directory, groups):
+    for group in groups:
+        _, state, col, _ = group[0]
         path = directory / frame_name(state, col)
         with Image.open(path) as source:
             if (
@@ -47,7 +64,14 @@ def assemble(directory):
                     f"{path}: expected transparent RGBA frames with aspect 192:208, at native size or larger."
                 )
             frame = reduce_frame(source)
-        atlas.paste(frame, cell_box(row, col)[:2])
+        yield group, frame
+
+
+def assemble(directory, groups=None):
+    atlas = Image.new("RGBA", SIZE)
+    for group, frame in rendered_images(directory, frame_groups() if groups is None else groups):
+        for row, _, col, _ in group:
+            atlas.paste(frame, cell_box(row, col)[:2])
     validate_image(atlas)
     return atlas
 
@@ -61,7 +85,7 @@ def safe_relative(value):
     return path
 
 
-def read_archive(path):
+def read_archive(path, *, visibility_warnings=None):
     with ZipFile(path) as archive:
         names = archive.namelist()
         if len(names) != len(set(names)):
@@ -84,7 +108,7 @@ def read_archive(path):
         with Image.open(io.BytesIO(archive.read(member))) as image:
             if image.format not in {"WEBP", "PNG"}:
                 raise ValueError("Expected a WebP or PNG sheet.")
-            validate_image(image)
+            validate_image(image, visibility_warnings=visibility_warnings)
             return data, image.copy()
 
 
@@ -95,8 +119,8 @@ def write_member(archive, name, content, compress=ZIP_DEFLATED):
     archive.writestr(info, content, compress_type=compress)
 
 
-def package(data, directory, output):
-    image = assemble(directory)
+def package(data, directory, output, *, groups=None):
+    image = assemble(directory, groups)
     encoded = io.BytesIO()
     image.save(encoded, format="WEBP", lossless=True, quality=90, method=6, exact=True)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -140,7 +164,7 @@ def make_preview(package_path, output):
         os.replace(candidate, output)
 
 
-def write_proof(folder, output):
+def write_proof(folder, output, *, groups=None):
     margin, gap, caption = 12, 8, 28
     width, height = CELL
     board = Image.new(
@@ -148,10 +172,13 @@ def write_proof(folder, output):
         "#142c2b",
     )
     draw = ImageDraw.Draw(board)
+    selected = {}
+    for group, frame in rendered_images(folder, frame_groups(proof=True) if groups is None else groups):
+        for _, state, index, _ in group:
+            selected[state, index] = frame
     for i, (state, index, label) in enumerate(PROOF):
         x = margin + i * (width + gap)
-        with Image.open(folder / frame_name(state, index)) as image:
-            frame = reduce_frame(image)
+        frame = selected[state, index]
         alpha = frame.getchannel("A")
         if alpha.getbbox() is None or alpha.getextrema() == (255, 255):
             raise ValueError(

@@ -52,10 +52,24 @@ async function main() {
       await page.keyboard.press("ArrowRight");
     }
     const field = await page.locator("#sprite").boundingBox();
-    await page.mouse.move(field.x + field.width + 10, field.y + field.height * .36);
+    const cx = field.x + field.width / 2, cy = field.y + field.height / 2;
+    await page.mouse.move(cx, cy);
+    await matches(page, "#readout", "Center");
+    for (const dy of [-2, 2, -2, 3]) {
+      await page.mouse.move(cx, cy + dy);
+      await matches(page, "#readout", "Center");
+    }
+    await page.mouse.move(cx, cy - 57);
+    for (const dx of [10, 12, 11, 13]) {
+      await page.mouse.move(cx + dx, cy - 57);
+      assert.equal(await page.locator("#readout").innerText(), "Gaze · 0°");
+    }
+    await page.mouse.move(field.x + field.width + 10, cy);
     await matches(page, "#readout", "90°");
-    await page.mouse.move(field.x - 10, field.y + field.height * .36);
+    await page.mouse.down();
+    await page.mouse.move(field.x - 10, cy);
     await matches(page, "#readout", "270°");
+    await page.mouse.up();
     await page.selectOption("#action", "waving");
     await page.click("#play");
     await page.waitForFunction(() => !document.querySelector("#readout").textContent.endsWith("1/4"));
@@ -65,6 +79,20 @@ async function main() {
     assert.equal(await page.locator("#readout").innerText(), frozen);
     await page.locator("#file").setInputFiles(asset);
     await matches(page, "#notice", "Opened bobbin.webp");
+    const extraIdle = await page.evaluate(async () => {
+      const { readLocal } = await import("./local-pet.mjs");
+      const { cell, rows } = await (await fetch("demo/layout.json")).json();
+      const image = await createImageBitmap(await (await fetch("demo/bobbin.webp")).blob());
+      const sheet = new OffscreenCanvas(image.width, image.height);
+      const ctx = sheet.getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      const [w, h] = cell;
+      ctx.drawImage(image, 0, 0, w, h, 6 * w, 0, w, h);
+      image.close();
+      const file = new File([await sheet.convertToBlob()], "extra-idle.png");
+      return (await readLocal(file, cell, rows)).name;
+    });
+    assert.equal(extraIdle, "extra-idle.png");
     await page.locator("#file").setInputFiles(fixture());
     await matches(page, "#pet-name", "Local Kit");
     await page.locator("#file").setInputFiles({ name: "small.png", mimeType: "image/png", buffer: Buffer.from("not an atlas") });
@@ -85,7 +113,7 @@ async function main() {
     await phone.goto(new URL("?action=gaze", base).href);
     await phone.waitForSelector("#gaze-tools:visible");
     const pet = await phone.locator("#sprite").boundingBox();
-    await phone.touchscreen.tap(pet.x - 6, pet.y + pet.height * .36);
+    await phone.touchscreen.tap(pet.x - 6, pet.y + pet.height / 2);
     await matches(phone, "#readout", "270°");
     assert(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (screenshots) await phone.screenshot({ path: path.join(screenshots, "mobile.png"), fullPage: true });

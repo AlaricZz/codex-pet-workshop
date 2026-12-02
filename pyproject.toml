@@ -4,12 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "codex-pet-workshop"
-version = "0.2.0"
+version = "0.2.1"
 description = "Turn a 3D model or rendered frames into an animated Codex desktop pet."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {file = "LICENSE"}
 dependencies = ["numpy>=1.24", "Pillow>=10"]
+
+[project.optional-dependencies]
+release = ["packaging>=23", "tomli>=2; python_version < '3.11'"]
 
 [project.scripts]
 pet-workshop = "pet_workshop.cli:main"

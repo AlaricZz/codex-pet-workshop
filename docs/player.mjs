@@ -1,3 +1,5 @@
+import { pointerDirection } from "./gaze.mjs";
+
 const el = id => document.getElementById(id);
 const action = el("action"), play = el("play"), file = el("file"), sprite = el("sprite");
 const direction = el("direction"), gazeTools = el("gaze-tools"), notice = el("notice");
@@ -6,7 +8,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const ctx = sprite.getContext("2d");
 const hint = "Open a v2 ZIP or sprite sheet. Your file stays in this browser.";
 const gazeHint = "Point or tap inside the preview, or use the direction slider.";
-let rows, cell, sample, current, frame = 0, gaze = 0, timer = null;
+let rows, cell, sample, current, frame = 0, gaze = null, timer = null;
 let visible = true, playing = !reduced.matches, loadID = 0;
 
 function say(message, error = false) {
@@ -17,18 +19,18 @@ function say(message, error = false) {
 function paint() {
   if (!current) return;
   const tracking = action.value === "gaze";
-  const row = tracking ? (gaze < 8 ? "look-a" : "look-b") : action.value;
-  const col = tracking ? gaze % 8 : frame;
+  const row = tracking ? (gaze === null ? "idle" : gaze < 8 ? "look-a" : "look-b") : action.value;
+  const col = tracking ? (gaze === null ? 0 : gaze % 8) : frame;
   const [w, h] = cell;
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(current.image, col * w, Object.keys(rows).indexOf(row) * h, w, h, 0, 0, w, h);
-  const angle = gaze * 22.5 + "°";
+  const angle = gaze === null ? "Center" : gaze * 22.5 + "°";
   const name = action.selectedOptions[0].text;
   const label = tracking ? "Gaze · " + angle : name + " · " + (frame + 1) + "/" + rows[row];
   el("readout").textContent = label;
   sprite.setAttribute("aria-label", current.name + ", " + (tracking ? "looking " + angle : name));
-  direction.value = gaze;
-  direction.setAttribute("aria-valuetext", angle + " clockwise from up");
+  direction.value = gaze ?? 0;
+  direction.setAttribute("aria-valuetext", gaze === null ? angle : angle + " clockwise from up");
   el("angle").value = angle;
 }
 
@@ -50,6 +52,7 @@ function playback() {
 
 function switchAction(updateLink = true) {
   frame = 0;
+  gaze = null;
   if (updateLink) {
     const url = new URL(location.href);
     if (action.value === "idle") url.searchParams.delete("action");
@@ -71,17 +74,26 @@ function choosePet(pet) {
 action.addEventListener("change", () => switchAction());
 play.addEventListener("click", () => { playing = !playing; playback(); });
 direction.addEventListener("input", () => { gaze = Number(direction.value); paint(); });
+direction.addEventListener("keydown", event => {
+  if (event.key === "Home" && gaze === null) { gaze = 0; paint(); }
+});
 function lookAt(event) {
-  if (action.value !== "gaze" || !current) return;
+  if (action.value !== "gaze" || !current || !event.isPrimary) return;
   const box = sprite.getBoundingClientRect();
   const dx = event.clientX - (box.left + box.width / 2);
-  const dy = event.clientY - (box.top + box.height * 0.36);
-  if (Math.hypot(dx, dy) < 4) return;
-  const next = (Math.round(Math.atan2(dx, -dy) * 8 / Math.PI) + 16) % 16;
+  const dy = event.clientY - (box.top + box.height / 2);
+  const next = pointerDirection(dx, dy, gaze);
   if (gaze !== next) { gaze = next; paint(); }
 }
 field.addEventListener("pointermove", lookAt);
-field.addEventListener("pointerdown", lookAt);
+field.addEventListener("pointerdown", event => {
+  if (action.value !== "gaze" || !event.isPrimary || event.button !== 0) return;
+  field.setPointerCapture(event.pointerId);
+  lookAt(event);
+});
+field.addEventListener("pointercancel", event => {
+  if (event.isPrimary && action.value === "gaze") { gaze = null; paint(); }
+});
 document.addEventListener("visibilitychange", playback);
 reduced.addEventListener("change", () => { playing = !reduced.matches; playback(); });
 new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; playback(); })
