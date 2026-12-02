@@ -87,6 +87,7 @@ export async function readLocal(file, cell, rows) {
   const strip = document.createElement("canvas");
   strip.width = expected[0]; strip.height = h;
   const ctx = strip.getContext("2d", { willReadFrequently: true });
+  let neutralColumn = 0;
   for (const [row, [state, count]] of Object.entries(rows).entries()) {
     ctx.clearRect(0, 0, strip.width, h);
     ctx.drawImage(image, 0, row * h, strip.width, h, 0, 0, strip.width, h);
@@ -102,11 +103,12 @@ export async function readLocal(file, cell, rows) {
         }
       }
       const optionalIdle = row === 0 && col === 6;
+      if (optionalIdle && visible) neutralColumn = col;
       if ((col < count && !visible) || (visible && !transparent)
           || (col >= count && !optionalIdle && visible)) {
         throw new Error(state + "/" + String(col).padStart(2, "0") + ": check the frame and its transparency.");
       }
     }
   }
-  return { name: source.name, image };
+  return { name: source.name, image, neutralColumn };
 }

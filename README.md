@@ -1,100 +1,48 @@
-# Codex Pet Workshop
+# Model to Codex Pet
 
-Turn a 3D model into an animated Codex desktop pet. Blender renders the poses once. The desktop pet plays a transparent WebP sprite sheet.
+A Codex skill for turning an existing GLB, glTF or Blender scene into an animated desktop pet. It uses the model’s geometry and materials, renders a short pose sheet for review, and delivers a v2 pet ZIP with a motion preview. Blender runs during creation. The desktop pet plays a WebP sheet.
 
-[**Try the interactive demo**](https://alariczz.github.io/codex-pet-workshop/) · [Download Bobbin](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin.zip) · [中文说明](docs/README.zh-CN.md)
+[Download the skill](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip) · [Try Bobbin in your browser](https://alariczz.github.io/codex-pet-workshop/) · [中文](docs/README.zh-CN.md)
 
-![Bobbin, a seafoam cable-repair robot, walking, waving and looking around](docs/bobbin.gif)
+![Bobbin, an original cable-repair robot, walking, waving and looking around](docs/bobbin.gif)
 
-**Bobbin** is an original cable-repair mechanic with a swivelling monitor head, a spool of orange cable and two grippers. The example includes the editable GLB, its procedural Blender source and its joint mapping.
+## Use the skill
 
-In the browser, switch between nine actions or choose **Follow cursor** to try sixteen gaze directions. **Open local pet** previews your own v2 ZIP, PNG or WebP on your device. The player loads one sprite sheet and pauses playback while its stage is out of view.
+Open this checkout as a project in Codex. To use it elsewhere, copy the complete [model-to-codex-pet folder](.agents/skills/model-to-codex-pet) into the target project’s `.agents/skills/`. The release artifact `model-to-codex-pet.zip` extracts to that same folder. For user-wide discovery, put the folder in `~/.agents/skills/`. Open a chat in the target project and attach the model. [Codex skill locations](https://learn.chatgpt.com/docs/build-skills)
 
-## Try the pet
+> Use $model-to-codex-pet to make this model a desktop pet. Keep its materials, check that the wave and stride read at desktop size, and give me the ZIP and preview.
 
-1. Download `bobbin.zip` from Releases and unzip it.
-2. Place the extracted `bobbin` folder in `~/.codex/pets/` (Windows: `%USERPROFILE%\.codex\pets\`). If you set `CODEX_HOME`, use its `pets` directory. You should have `pets/bobbin/pet.json`.
-3. Open **Settings → Pets**, refresh the list and choose **Bobbin**. Use **Show pet** to open the desktop overlay.
+Render locally with Python 3.10+, NumPy, Pillow and Blender. The skill carries its Python scripts. It can use a project virtual environment for the two image dependencies. A multi-file glTF needs its sibling textures and buffers. [Runtime setup](.agents/skills/model-to-codex-pet/references/setup.md)
 
-## Build the example
+## What happens to the model
 
-Install Python 3.10+ and Blender. The reference build uses Blender **5.3** and CPU Cycles.
+1. Inspect the geometry, joints and authored clips. A humanoid or mechanical rig can move its limbs. A bird or horse can use its own travel animation. Props can tilt, turn and hop.
+2. Choose a greeting and a working or resting habit that the model can express. Review a pose sheet at desktop size. An authored Blender timeline can animate an actual tool, head, tail or wing. The [acting guide and executable gripper example](.agents/skills/model-to-codex-pet/references/acting.md) show how to stage the gestures.
+3. Build the ZIP. The camera fits evaluated mesh silhouettes over the entire performance. Run `pet.py audit pet.zip --sheet actions.png` to see native-size poses, the idle silhouette dimensions and the minimum playback margin. Play the GIF to judge timing and all sixteen gaze directions.
 
-**From a release.** In a Python virtual environment, install the tool with this command. Download and unzip the [editable Bobbin kit](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin-model-kit.zip) to get its model, joint configuration, generator and artwork credit.
+For a character concept or reference illustration, the desktop app’s `hatch-pet` skill supports image-based creation. [OpenAI Pets guide](https://learn.chatgpt.com/docs/pets)
 
-~~~sh
-python -m pip install https://github.com/AlaricZz/codex-pet-workshop/releases/download/v0.2.1/codex_pet_workshop-0.2.1-py3-none-any.whl
-pet-workshop proof bobbin/project.json
-pet-workshop build bobbin/project.json
-~~~
+## Try Bobbin
 
-**From this checkout.** To edit the tool itself, run:
+The skill includes the [original editable Bobbin model](.agents/skills/model-to-codex-pet/assets/bobbin), a cable-repair robot with a swiveling head and mechanical grippers. Ask Codex to try it before bringing your own character. To try the finished pet, extract [Bobbin’s pet ZIP](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin.zip) into the Codex pets directory and refresh **Settings → Pets**.
 
-```sh
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install .
-pet-workshop proof examples/bobbin/project.json -o dist/bobbin-proof.png
-pet-workshop build examples/bobbin/project.json -o dist/bobbin.zip
-pet-workshop validate dist/bobbin.zip
-pet-workshop preview dist/bobbin.zip -o dist/bobbin.gif
-```
+The [browser preview](https://alariczz.github.io/codex-pet-workshop/) plays Bobbin and can open a local v2 pet ZIP or atlas. Pointer tracking and the direction slider use the sixteen gaze cells. Model construction and visual corrections take place in Codex and Blender.
 
-On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. If Blender lives outside the default paths, supply `--blender PATH` to proof or build, or set `BLENDER_BIN`. Packing, validation and GIF export only need Python.
+## Develop and package
 
-## Use your own model
+The source of the installable skill is `.agents/skills/model-to-codex-pet/`. Its [scripts](.agents/skills/model-to-codex-pet/scripts) own the renderer, packer and local installer. The [model settings](.agents/skills/model-to-codex-pet/references/models.md) and [frame and timeline specification](.agents/skills/model-to-codex-pet/references/atlas.md) cover custom rigs, authored poses and external renders.
 
-Start with a mesh. A rig is optional. These commands create a project next to the model, render a four-pose contact sheet and build the installable ZIP. New IDs retain a stable suffix when a filename contains characters such as Chinese or Japanese. Existing projects keep the ID in their JSON.
-
-~~~sh
-pet-workshop init models/my-robot.glb --name "My Robot"
-pet-workshop proof models/project.json
-pet-workshop build models/project.json -o dist/my-robot.zip
-pet-workshop validate dist/my-robot.zip
-~~~
-
-Open `dist/my-robot-proof.png`. Check the front, the waving arm and the two side glances. If the front is wrong, edit `front` and run proof again. The proof uses the full build's camera framing and renders only four cells. Example project:
-
-```json
-{
-  "id": "my-robot",
-  "displayName": "My Robot",
-  "description": "My desktop companion.",
-  "model": "my-robot.glb",
-  "front": "-Y"
-}
-```
-
-- **Rigid or unrigged model** — use a `.glb`, `.gltf` or `.blend`. The default motion tilts, turns and lifts the whole model. The studio fits one fixed camera across all poses. Set `front` to the direction the model faces in Blender after import (`-Y`, `+Y`, `+X` or `-X`). Blender Z is up. For multi-file glTF, keep its buffers and textures next to it.
-- **Articulated mechanical model** — map named object pivots to the optional `joints` roles in [Bobbin's project file](examples/bobbin/project.json). Place a pivot at the actual hinge and parent its moving geometry to it. Map only the roles your model has. Their rest poses should stand upright with lowered arms. The software converts motion to each pivot's local axes.
-- **Skinned character or hand-authored actions** — arrange the poses on an asset-only Blender scene's timeline and give the frame numbers in the project. This works with your existing armature, actions and materials. See [the timeline and frame reference](docs/frames.md).
-- **Frames from another tool** — render your own RGBA PNGs and use `pet-workshop pack project.json frames -o dist/my-robot.zip`. This path needs no model, joint mapping or Blender install. Add `"credits": "CREDITS.txt"` to include your artwork attribution in the ZIP.
-
-The default render is 384 × 416 per pose with 12 samples and four CPU threads. For a draft, use `--scale 1 --samples 3`. For a larger source render, use `--scale 4`. The installed atlas always uses 192 × 208 cells. [Output and layout details](docs/frames.md)
-
-The importer checks external glTF textures and buffers before rendering. Blender collection instances contribute their placed geometry to the camera framing. In a timeline project, cells that reference the same Blender frame share one render per build.
-
-## Regenerate the demo model
-
-```sh
-blender -b --factory-startup --python-exit-code 1 -P examples/bobbin/make_model.py -- examples/bobbin/bobbin.glb
-```
-
-The generator builds every mesh and material from primitives. The GLB embeds its geometry and materials and opens directly in Blender. Render a new ZIP after editing the model.
-
-## Development
+From a checkout, install the developer dependencies and build the standalone skill archive.
 
 ```sh
 python -m pip install -e ".[release]"
 python -m unittest discover -s tests -v
+python scripts/release_assets.py --out dist
+python tests/check_skill.py dist/model-to-codex-pet.zip --out dist/review
 ```
 
-The demo is static. Run `python -m http.server --directory docs` to serve it locally. To refresh the preview atlas after editing Bobbin, run `python scripts/demo_assets.py dist/bobbin.zip`. The ZIP reader is [fflate 0.8.3](https://github.com/101arrowz/fflate), loaded on demand under its [MIT license](docs/vendor/fflate-LICENSE.txt).
+The last check uses Blender and runs the extracted skill from a separate working directory. It compares raw and saved-project proofs, builds Bobbin, validates and previews the final ZIP, and exercises an isolated installation. Pull requests run this check with lower sampling. Push builds use the default render quality.
 
-CI installs the wheel into a fresh environment and uses Blender to render, package and validate a two-pose fixture and Bobbin. To assemble release downloads, place the built wheel and Bobbin ZIP together and run `python scripts/release_assets.py path/to/wheel.whl --tag v0.2.1`. The script checks the wheel name, embedded metadata and release version before creating the model kit and checksums.
+To package the reviewed Bobbin alongside the skill, run `python scripts/release_assets.py --out dist --bobbin dist/review/bobbin.zip`. The output includes SHA-256 sums. The optional `pet-workshop` console command uses the same Python package for existing scripts. Serve the browser player locally with `python -m http.server --directory docs`.
 
-## Licensing
-
-The tool code, model-generation script and documentation are [GPL-3.0-or-later](LICENSE). The supplied **Bobbin** model, materials, rendered artwork and preview are [CC BY 4.0](examples/bobbin/LICENSE). When redistributing Bobbin, retain [its credit](examples/bobbin/CREDITS.txt) and describe any modifications. Your own characters and renders follow the rights to the artwork you supply.
-
-An independent project for the Codex desktop pet format.
+Code and documentation use [GPL-3.0-or-later](LICENSE). Bobbin’s model, materials and rendered artwork use [CC BY 4.0](.agents/skills/model-to-codex-pet/assets/bobbin/LICENSE) with [attribution](.agents/skills/model-to-codex-pet/assets/bobbin/CREDITS.txt). The browser ZIP reader carries its [MIT license](docs/vendor/fflate-LICENSE.txt).

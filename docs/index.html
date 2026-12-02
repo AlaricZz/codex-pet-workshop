@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f6f4eb">
   <title>Codex Pet Workshop · From 3D model to desktop pet</title>
-  <meta name="description" content="Turn a Blender or glTF model into a Codex desktop pet. Try Bobbin's nine actions, explore sixteen gaze directions, or preview your own pet locally.">
+  <meta name="description" content="A Codex skill that turns your 3D model into an animated desktop pet. Preview the original Bobbin robot or open a local pet ZIP.">
   <link rel="canonical" href="https://alariczz.github.io/codex-pet-workshop/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Codex Pet Workshop">
@@ -34,12 +34,12 @@
     <section class="workbench" aria-labelledby="title">
       <div class="intro">
         <h1 id="title">Turn your 3D model into a <em>desktop pet.</em></h1>
-        <p>Render a character in Blender, then let it walk, wave and follow your cursor in Codex.</p>
+        <p>Give the Codex skill your model. It renders a pose sheet in Blender, checks the motion and packages your desktop pet.</p>
         <div class="links">
           <a class="button primary" href="#build">Build your pet <span aria-hidden="true">↓</span></a>
           <a class="text-link" href="https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin.zip">Download Bobbin</a>
         </div>
-        <p class="intro-note"><span class="spool" aria-hidden="true"></span>Bobbin is an original cable-repair robot. Download its <a href="https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin-model-kit.zip">editable model kit</a> to try the workflow.</p>
+        <p class="intro-note"><span class="spool" aria-hidden="true"></span>The skill includes Bobbin’s editable model and mechanical pivots.</p>
       </div>
 
       <section class="console" id="preview" aria-label="Interactive pet preview">
@@ -79,14 +79,14 @@
     <section class="build" id="build" aria-labelledby="build-title">
       <div>
         <h2 id="build-title">Build your own</h2>
-        <p>Install Blender and the Python tool. Start with a GLB, glTF or Blender scene. Check four poses before rendering the full pet.</p>
-        <a class="text-link" href="https://github.com/AlaricZz/codex-pet-workshop#build-the-example">Setup &amp; model guide <span aria-hidden="true">↗</span></a>
+        <p>Unzip the skill into your project’s <code>.agents/skills/</code> folder. Open the project in Codex and attach a GLB, glTF or Blender scene.</p>
+        <a class="text-link" href="https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip">Download the skill <span aria-hidden="true">↓</span></a>
       </div>
       <div class="terminal">
-        <div class="term-head"><span>Terminal</span><button id="copy" type="button" hidden>Copy commands</button></div>
-        <pre><code id="commands">pet-workshop init ./my-pet.glb
-pet-workshop proof ./project.json
-pet-workshop build ./project.json</code></pre>
+        <div class="term-head"><span>Codex</span><button id="copy" type="button" hidden>Copy prompt</button></div>
+        <pre><code id="commands">Use $model-to-codex-pet with my model.
+Give it a greeting that fits its character.
+Check the poses at desktop size and send me the pet ZIP.</code></pre>
       </div>
     </section>
   </main>

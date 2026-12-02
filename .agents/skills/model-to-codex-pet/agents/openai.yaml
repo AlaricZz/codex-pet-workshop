@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D Model to Codex Pet"
+  short_description: "Animate an existing 3D model as a Codex pet"
+  default_prompt: "Use $model-to-codex-pet to turn my 3D model into a desktop pet and review its motion."

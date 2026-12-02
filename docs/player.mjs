@@ -20,7 +20,7 @@ function paint() {
   if (!current) return;
   const tracking = action.value === "gaze";
   const row = tracking ? (gaze === null ? "idle" : gaze < 8 ? "look-a" : "look-b") : action.value;
-  const col = tracking ? (gaze === null ? 0 : gaze % 8) : frame;
+  const col = tracking ? (gaze === null ? current.neutralColumn : gaze % 8) : frame;
   const [w, h] = cell;
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(current.image, col * w, Object.keys(rows).indexOf(row) * h, w, h, 0, 0, w, h);
@@ -125,7 +125,7 @@ if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(el("commands").textContent);
       copy.textContent = "Copied";
     } catch { copy.textContent = "Select text to copy"; }
-    setTimeout(() => { copy.textContent = "Copy commands"; }, 1800);
+    setTimeout(() => { copy.textContent = "Copy prompt"; }, 1800);
   });
 }
 
@@ -141,7 +141,7 @@ async function start() {
   rows = layout.rows; cell = layout.cell;
   const requested = new URL(location.href).searchParams.get("action");
   if ([...action.options].some(o => o.value === requested)) action.value = requested;
-  sample = { name: "Bobbin", image };
+  sample = { name: "Bobbin", image, neutralColumn: layout.neutralColumn ?? 0 };
   file.disabled = action.disabled = play.disabled = false;
   choosePet(sample);
 }

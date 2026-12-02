@@ -6,10 +6,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / ".agents/skills/model-to-codex-pet/scripts"))
 
-from pet_workshop.atlas import read_archive
-from pet_workshop.layout import CELL, ROWS, cell_box
+from pet_workshop.atlas import make_preview, read_archive
+from pet_workshop.layout import CELL, NEUTRAL_LOOK_CELL, ROWS, cell_box
 
 
 def main():
@@ -25,8 +25,10 @@ def main():
     frame = sheet.crop(cell_box(3, 2))
     frame.thumbnail((96, 96))
     frame.save(dest / "bobbin-icon.png")
-    data = {"cell": CELL, "rows": dict(ROWS)}
+    neutral = sheet.crop(cell_box(*NEUTRAL_LOOK_CELL)).getchannel("A")
+    data = {"cell": CELL, "rows": dict(ROWS), "neutralColumn": NEUTRAL_LOOK_CELL[1] if neutral.getbbox() else 0}
     (dest / "layout.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    make_preview(args.archive, dest.parent / "bobbin.gif")
 
 
 if __name__ == "__main__":

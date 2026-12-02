@@ -11,8 +11,9 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+from pet_workshop import __file__ as package_file
 from pet_workshop.atlas import read_archive
-from pet_workshop.layout import PROOF, ROWS, cell_box, frames
+from pet_workshop.layout import ROWS, TIMELINE_PROOF, cell_box, frames
 
 
 def run(command, directory):
@@ -32,8 +33,19 @@ def main():
     timeline = {key: [1 if i % 4 < 2 else 8 for i in range(n)] for key, n in ROWS}
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        example = fixture.parents[1] / ".agents/skills/model-to-codex-pet/assets/bobbin/bobbin.glb"
         run([blender, "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
              "-P", str(fixture), "--", str(root)], root)
+        run([blender, "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
+             "-P", str(example.with_name("author_motion.py")), "--", str(root / "mechanic")], root)
+        run([blender, "-b", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
+             "-P", str(fixture.with_name("check_refined_scene.py")), "--", str(root),
+             str(Path(package_file).resolve().parent.parent)], root)
+        log = run([*cli, "proof", str(example), "--style", "balanced", "--blender", blender,
+                   "--scale", "1", "--samples", "1", "-o", str(root / "refined.png")], root)
+        assert "detected object pivots" in log and "6 source poses" in log
+        with Image.open(root / "refined.png") as preview:
+            assert preview.width == 1216
         sheets, packages = [], {}
         for name, title in (("direct", "线轴机甲"), ("instanced", "巡检机器人")):
             directory = root / name
@@ -59,7 +71,9 @@ def main():
                 hashes[timeline[state][col]].add(hashlib.sha256(tile.tobytes()).digest())
             assert len(hashes[1]) == len(hashes[8]) == 1 and hashes[1] != hashes[8]
             with Image.open(root / "proof.png") as proof:
-                for i, (state, col, _) in enumerate(PROOF):
+                assert proof.size == (1416, 260)
+                assert {"running-left", "running-right"} <= {state for state, _, _ in TIMELINE_PROOF}
+                for i, (state, col, _) in enumerate(TIMELINE_PROOF):
                     frame = sheet.crop(cell_box(list(timeline).index(state), col))
                     expected = Image.new("RGB", frame.size, "#294846")
                     expected.paste(frame, mask=frame.getchannel("A"))

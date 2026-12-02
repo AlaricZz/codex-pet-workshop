@@ -39,7 +39,7 @@ jobs:
           node tests/check_player.cjs http://127.0.0.1:8765/
   blender:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -60,18 +60,49 @@ jobs:
           echo "975c58fcb244273838534bba771e64ad87739216b0f9b39a888531a49a72d845  $archive" | sha256sum -c -
           tar -xf "$archive"
           echo "BLENDER_BIN=$RUNNER_TEMP/blender-4.5.3-linux-x64/blender" >> "$GITHUB_ENV"
-      - name: Build and install the wheel outside the checkout
+      - name: Build the skill archive and compatibility wheel
         run: |
+          python -m pip install ".[release]"
+          python scripts/release_assets.py --out "$RUNNER_TEMP/artifacts"
           python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/artifacts" .
           python -m venv "$RUNNER_TEMP/installed"
           wheel=("$RUNNER_TEMP"/artifacts/*.whl)
           "$RUNNER_TEMP/installed/bin/python" -m pip install "${wheel[0]}[release]"
-      - name: Exercise the installed renderer and release assets
+      - name: Exercise the installed compatibility command
+        working-directory: ${{ runner.temp }}
+        run: |
+          installed/bin/python -I "$GITHUB_WORKSPACE/tests/check_blender.py"
+      - name: Use the extracted skill with only its declared dependencies
+        working-directory: ${{ runner.temp }}
+        run: |
+          unzip -q artifacts/model-to-codex-pet.zip -d download
+          python -m venv skill-env
+          skill-env/bin/python -m pip install -r download/model-to-codex-pet/scripts/requirements.txt
+          skill-env/bin/python -I -c "import importlib.util; assert importlib.util.find_spec('pet_workshop') is None"
+          cp artifacts/model-to-codex-pet.zip checked-skill.zip
+          quality=()
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then quality+=(--quick); fi
+          skill-env/bin/python -I "$GITHUB_WORKSPACE/tests/check_skill.py" checked-skill.zip --out review "${quality[@]}"
+      - name: Assemble the checked release assets
         working-directory: ${{ runner.temp }}/artifacts
         run: |
-          py="$RUNNER_TEMP/installed/bin/python"
-          "$py" -I "$GITHUB_WORKSPACE/tests/check_blender.py"
-          "$py" -I -m pet_workshop build "$GITHUB_WORKSPACE/examples/bobbin/project.json" -o bobbin.zip
-          "$py" -I -m pet_workshop validate bobbin.zip
-          "$py" "$GITHUB_WORKSPACE/scripts/release_assets.py" ./*.whl
+          "$RUNNER_TEMP/installed/bin/python" "$GITHUB_WORKSPACE/scripts/release_assets.py" ./*.whl --bobbin "$RUNNER_TEMP/review/bobbin.zip"
+          cmp model-to-codex-pet.zip "$RUNNER_TEMP/checked-skill.zip"
           sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v6
+        if: github.event_name != 'pull_request'
+        with:
+          name: skill-and-example
+          path: ${{ runner.temp }}/artifacts/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bobbin-motion-review
+          path: |
+            ${{ runner.temp }}/review/proof.png
+            ${{ runner.temp }}/review/motion.gif
+            ${{ runner.temp }}/review/gaze.png
+            ${{ runner.temp }}/review/actions.png
+            ${{ runner.temp }}/review/audit.json
+            ${{ runner.temp }}/review/motion.json
+          if-no-files-found: error

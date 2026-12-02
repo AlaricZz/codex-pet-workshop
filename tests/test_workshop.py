@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 from pet_workshop.atlas import package, read_archive, validate_image
 from pet_workshop.cli import main
 from pet_workshop.config import default_pet_id, new_project, read_project
-from pet_workshop.layout import CELL, PROOF, ROWS, SIZE, cell_box, frame_name, frames
+from pet_workshop.layout import CELL, REFINED_PROOF, ROWS, SIZE, cell_box, frame_name, frames
 from pet_workshop.sampling import reduce_frame
 
 
@@ -42,6 +42,7 @@ class WorkshopTests(unittest.TestCase):
         data, atlas = read_archive(output)
         self.assertEqual(data["displayName"], "Test Scout")
         self.assertEqual(atlas.size, SIZE)
+        self.assertEqual(atlas.crop(cell_box(0, 6)).tobytes(), atlas.crop(cell_box(0, 0)).tobytes())
         for row, state, col, _ in frames():
             x, y, _, _ = cell_box(row, col)
             self.assertEqual(atlas.getpixel((x + 31, y + 52)), (row + 1, col + 1, 111, 255))
@@ -55,6 +56,27 @@ class WorkshopTests(unittest.TestCase):
             package(project, folder, output)
         self.assertEqual(output.read_bytes(), before)
 
+    def test_external_neutral_pose_and_hidden_rgb(self):
+        from pet_workshop.atlas import assemble
+
+        folder = self.root / "frames"
+        for _, state, col, _ in frames():
+            file = folder / frame_name(state, col)
+            file.parent.mkdir(parents=True, exist_ok=True)
+            cell = Image.new("RGBA", CELL, (100, 155, 92, 0))
+            cell.putpixel((4, 5), (11, 68, 139, 60))
+            cell.save(file)
+        custom = Image.new("RGBA", CELL)
+        custom.putpixel((10, 20), (28, 39, 74, 255))
+        custom.save(folder / "idle/06.png")
+        sheet = assemble(folder)
+        self.assertEqual(sheet.crop(cell_box(0, 6)).tobytes(), custom.tobytes())
+        self.assertEqual(sheet.getpixel((0, 0)), (0, 0, 0, 0))
+        self.assertEqual(sheet.getpixel((4, 5)), (11, 68, 139, 60))
+        Image.new("RGBA", CELL).save(folder / "idle/06.png")
+        with self.assertRaisesRegex(ValueError, "neutral gaze"):
+            assemble(folder)
+
     def test_empty_and_unused_cells(self):
         image = Image.new("RGBA", SIZE)
         with self.assertRaisesRegex(ValueError, "empty required"):
@@ -62,7 +84,7 @@ class WorkshopTests(unittest.TestCase):
         for row, _, col, _ in frames():
             image.putpixel(cell_box(row, col)[:2], (33, 44, 55, 255))
         image.putpixel(cell_box(0, 6)[:2], (1, 2, 3, 255))
-        validate_image(image)  # Some v2 sheets include the optional seventh idle cell.
+        validate_image(image)
         image.putpixel(cell_box(0, 7)[:2], (1, 2, 3, 255))
         with self.assertRaisesRegex(ValueError, "nonempty unused"):
             validate_image(image)
@@ -113,6 +135,24 @@ class WorkshopTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsafe archive path"):
             read_archive(file)
 
+    def test_delivery_validation_requires_neutral_transparency_and_visible_cells(self):
+        sheet = Image.new("RGBA", SIZE)
+        for row, _, col, _ in frames():
+            x, y = cell_box(row, col)[:2]
+            sheet.paste((80, 100, 40, 255), (x + 8, y + 8, x + 32, y + 32))
+        validate_image(sheet)
+        with self.assertRaisesRegex(ValueError, "idle/06"):
+            validate_image(sheet, strict=True)
+        sheet.paste(sheet.crop(cell_box(0, 0)), cell_box(0, 6)[:2])
+        validate_image(sheet, strict=True)
+        sheet.putpixel((2, 2), (45, 0, 0, 0))
+        with self.assertRaisesRegex(ValueError, "zero RGB"):
+            validate_image(sheet, strict=True)
+        sheet.putpixel((2, 2), (0, 0, 0, 0))
+        sheet.paste((80, 100, 40, 128), cell_box(1, 3))
+        with self.assertRaisesRegex(ValueError, "running-right/03"):
+            validate_image(sheet, strict=True)
+
     def test_init_relative_paths_and_existing_config(self):
         model = self.root / "Mécano 02.glb"
         model.touch()
@@ -120,7 +160,7 @@ class WorkshopTests(unittest.TestCase):
         new_project(model, project, front="+X")
         data = json.loads(project.read_text(encoding="utf-8"))
         self.assertEqual(data, {"id": "mecano-02", "displayName": "Mécano 02",
-                                "model": "../Mécano 02.glb", "front": "+X"})
+                                "model": "../Mécano 02.glb", "front": "+X", "refine": {}, "framing": "silhouette"})
         self.assertEqual(read_project(project)["model"], str(model))
         before = project.read_bytes()
         with self.assertRaisesRegex(ValueError, "already exists"):
@@ -148,12 +188,30 @@ class WorkshopTests(unittest.TestCase):
         legacy = self.root / "legacy.json"
         legacy.write_text('{"id":"my-pet","displayName":"Old"}', encoding="utf-8")
         self.assertEqual(read_project(legacy)["id"], "my-pet")
+        self.assertNotIn("framing", read_project(legacy))
+
+    def test_framing_can_be_saved_or_overridden_without_changing_the_project(self):
+        model = self.root / "fixture.glb"
+        model.touch()
+        config = self.root / "project.json"
+        with redirect_stdout(StringIO()):
+            self.assertEqual(main(["init", str(model), "--framing", "bounds"]), 0)
+            self.assertEqual(read_project(config)["framing"], "bounds")
+            with patch("pet_workshop.cli.render") as renderer:
+                self.assertEqual(main(["proof", str(config), "--framing", "silhouette"]), 0)
+                self.assertEqual(renderer.call_args.args[0]["framing"], "silhouette")
+        self.assertEqual(read_project(config)["framing"], "bounds")
+        config.write_text(json.dumps(dict(read_project(config), framing="zoom")), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "framing"):
+            read_project(config)
 
     def test_visibility_advice_is_nonfatal_and_names_cells(self):
         image = Image.new("RGBA", SIZE)
         for row, _, col, _ in frames():
             x, y = cell_box(row, col)[:2]
             image.paste((35, 64, 82, 255), (x, y, x + 4, y + 4))
+        x, y = cell_box(0, 6)[:2]
+        image.paste((35, 64, 82, 255), (x, y, x + 4, y + 4))
         for col, alpha in [(0, 1), (2, 255)]:
             box = cell_box(3, col)
             image.paste((0, 0, 0, 0), box)
@@ -166,15 +224,18 @@ class WorkshopTests(unittest.TestCase):
 
     def test_proof_only_requests_proof_and_keeps_previous_output_on_failure(self):
         model = self.root / "small.glb"
-        shutil.copyfile(Path(__file__).resolve().parents[1] / "examples/bobbin/bobbin.glb", model)
+        skill = Path(__file__).resolve().parents[1] / ".agents/skills/model-to-codex-pet"
+        shutil.copyfile(skill / "assets/bobbin/bobbin.glb", model)
         project = new_project(model, None)
         out = self.root / "proof.png"
 
         def fake_blender(command, check):
             job = json.loads(Path(command[-1]).read_text(encoding="utf-8"))
+            self.assertEqual(command[command.index("--threads") + 1], str(job["threads"]))
+            Path(job["report"]).write_text(json.dumps({"mode":"object","front":"-Y","notes":[]}), encoding="utf-8")
             self.assertTrue(job["proof"])
-            self.assertEqual((job["scale"], job["samples"]), (1, 4))
-            for state, index, _ in PROOF:
+            self.assertEqual((job["scale"], job["samples"]), (2, 6))
+            for state, index, _ in REFINED_PROOF:
                 target = Path(job["frames"]) / frame_name(state, index)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 image = Image.new("RGBA", CELL)
@@ -187,7 +248,7 @@ class WorkshopTests(unittest.TestCase):
             self.assertEqual(main(["proof", str(project), "-o", str(out)]), 0)
         before = out.read_bytes()
         with Image.open(out) as proof:
-            self.assertEqual(proof.size, (816, 260))
+            self.assertEqual(proof.size, (1216, 260))
             self.assertEqual(proof.getpixel((32, 32)), (128, 64, 32))
         with redirect_stderr(StringIO()):
             self.assertEqual(main(["proof", str(project), "-o", str(out), "--scale", "0"]), 1)
@@ -200,6 +261,8 @@ class WorkshopTests(unittest.TestCase):
         self.assertEqual(tuple(layout["cell"]), CELL)
         with Image.open(demo / "bobbin.webp") as sheet:
             validate_image(sheet)
+            self.assertEqual(layout["neutralColumn"], 6)
+            self.assertIsNotNone(sheet.crop(cell_box(0, 6)).getchannel("A").getbbox())
 
 
 if __name__ == "__main__":

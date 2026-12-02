@@ -90,18 +90,25 @@ async function main() {
       ctx.drawImage(image, 0, 0, w, h, 6 * w, 0, w, h);
       image.close();
       const file = new File([await sheet.convertToBlob()], "extra-idle.png");
-      return (await readLocal(file, cell, rows)).name;
+      return (await readLocal(file, cell, rows)).neutralColumn;
     });
-    assert.equal(extraIdle, "extra-idle.png");
+    assert.equal(extraIdle, 6);
     await page.locator("#file").setInputFiles(fixture());
     await matches(page, "#pet-name", "Local Kit");
     await page.locator("#file").setInputFiles({ name: "small.png", mimeType: "image/png", buffer: Buffer.from("not an atlas") });
     await matches(page, "#notice", "1536 × 2288");
     assert.equal(await page.locator("#pet-name").innerText(), "Local Kit");
     if (process.argv[3]) {
-      await page.locator("#file").setInputFiles(process.argv[3]);
-      await matches(page, "#notice", "Opened " + path.basename(process.argv[3]));
-      assert.equal(await page.locator("#pet-name").innerText(), "Bobbin");
+      const archive = process.argv[3];
+      const manifestName = execFileSync(process.env.PYTHON || "python3", ["-c", [
+        "import json, sys, zipfile",
+        "with zipfile.ZipFile(sys.argv[1]) as pet:",
+        "    manifest, = (key for key in pet.namelist() if key.split('/')[-1] == 'pet.json')",
+        "    print(json.loads(pet.read(manifest))['displayName'])",
+      ].join("\n"), archive], { encoding: "utf8" }).trim();
+      await page.locator("#file").setInputFiles(archive);
+      await matches(page, "#notice", "Opened " + path.basename(archive));
+      assert.equal(await page.locator("#pet-name").innerText(), manifestName);
     }
     await page.click("#reset");
     await matches(page, "#pet-name", "Bobbin");

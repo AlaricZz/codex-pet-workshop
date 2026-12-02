@@ -1,6 +1,6 @@
 """Create Bobbin from geometric primitives and export its named pivot hierarchy.
 
-blender -b --factory-startup -P examples/bobbin/make_model.py -- /path/to/bobbin.glb
+blender -b --factory-startup -P scripts/make_bobbin.py -- /path/to/bobbin.glb
 """
 
 import math

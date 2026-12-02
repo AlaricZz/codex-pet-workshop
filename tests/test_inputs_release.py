@@ -1,8 +1,10 @@
+import hashlib
 import json
+import os
 import struct
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -10,7 +12,8 @@ from zipfile import ZipFile
 
 from pet_workshop.cli import main
 from pet_workshop.gltf import check_resources
-from scripts.release_assets import ROOT, tomllib, verify_wheel
+from scripts.release_assets import ROOT, SKILL, tomllib, verify_wheel
+from scripts.release_assets import main as make_release
 
 
 class InputAndReleaseTests(unittest.TestCase):
@@ -81,3 +84,29 @@ class InputAndReleaseTests(unittest.TestCase):
         unrelated = wheel.rename(self.root / "pip-25.0-py3-none-any.whl")
         with self.assertRaisesRegex(ValueError, "Expected the"):
             verify_wheel(unrelated, [])
+
+    def test_release_skill_contains_its_own_runtime_references_and_only_bobbin(self):
+        (self.root / "private-model.glb").write_bytes(b"local-only")
+        with patch("sys.argv", ["release_assets", "--out", str(self.root)]), \
+                patch.dict(os.environ, {"GITHUB_REF_TYPE": "branch"}), redirect_stdout(StringIO()):
+            make_release()
+            path = self.root / "model-to-codex-pet.zip"
+            first = path.read_bytes()
+            make_release()
+            self.assertEqual(first, path.read_bytes())
+        with ZipFile(path) as archive:
+            prefix = SKILL.name + "/"
+            resources = {n.removeprefix(prefix) for n in archive.namelist()}
+            self.assertTrue(all(n.startswith(prefix) for n in archive.namelist()))
+            base = {"SKILL.md", "LICENSE", "agents/openai.yaml", "scripts/pet.py",
+                    "scripts/requirements.txt", "scripts/make_bobbin.py",
+                    "references/setup.md", "references/models.md", "references/atlas.md", "references/acting.md",
+                    "assets/bobbin/author_motion.py"}
+            runtime = {"scripts/pet_workshop/" + f.name for f in (SKILL / "scripts/pet_workshop").glob("*.py")}
+            model = {"assets/bobbin/" + n for n in ("bobbin.glb", "project.json", "CREDITS.txt", "LICENSE")}
+            self.assertEqual(resources, base | runtime | model)
+            for name in resources:
+                self.assertEqual(archive.read(prefix + name), (SKILL / name).read_bytes())
+            self.assertEqual(archive.read(prefix + "LICENSE"), (ROOT / "LICENSE").read_bytes())
+        sums = (self.root / "SHA256SUMS.txt").read_text().splitlines()
+        self.assertEqual(sums, [hashlib.sha256(first).hexdigest() + "  " + path.name])

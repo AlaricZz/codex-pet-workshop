@@ -18,7 +18,11 @@ def blur(values, radius):
 
 def reduce_frame(image):
     if image.size == CELL:
-        return image.copy()
+        result = image.copy()
+        # Clear hidden RGB from native-size input, as in the supersampled path.
+        clear = image.getchannel("A").point([255] + [0] * 255)
+        result.paste((0, 0, 0, 0), (0, 0), clear)
+        return result
     pixels = np.asarray(image, dtype=np.float32) / 255
     alpha = pixels[:, :, 3]
     rgb = pixels[:, :, :3]

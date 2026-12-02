@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "codex-pet-workshop"
-version = "0.2.1"
-description = "Turn a 3D model or rendered frames into an animated Codex desktop pet."
+version = "0.6.0"
+description = "Rendering tools for the model-to-codex-pet skill."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {file = "LICENSE"}
-dependencies = ["numpy>=1.24", "Pillow>=10"]
+dynamic = ["dependencies"]
 
 [project.optional-dependencies]
 release = ["packaging>=23", "tomli>=2; python_version < '3.11'"]
@@ -23,6 +23,10 @@ Repository = "https://github.com/AlaricZz/codex-pet-workshop"
 
 [tool.setuptools]
 packages = ["pet_workshop"]
+package-dir = {pet_workshop = ".agents/skills/model-to-codex-pet/scripts/pet_workshop"}
+
+[tool.setuptools.dynamic]
+dependencies = {file = [".agents/skills/model-to-codex-pet/scripts/requirements.txt"]}
 
 [tool.ruff]
 line-length = 100
