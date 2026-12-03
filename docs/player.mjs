@@ -117,16 +117,20 @@ file.addEventListener("change", async () => {
 });
 reset.addEventListener("click", () => { loadID++; choosePet(sample); });
 
-const copy = el("copy");
 if (navigator.clipboard?.writeText) {
-  copy.hidden = false;
-  copy.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(el("commands").textContent);
-      copy.textContent = "Copied";
-    } catch { copy.textContent = "Select text to copy"; }
-    setTimeout(() => { copy.textContent = "Copy prompt"; }, 1800);
-  });
+  for (const button of document.querySelectorAll("[data-copy]")) {
+    const label = button.textContent;
+    let resetLabel;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(el(button.dataset.copy).textContent);
+        button.textContent = "Copied";
+      } catch { button.textContent = "Select text to copy"; }
+      clearTimeout(resetLabel);
+      resetLabel = setTimeout(() => { button.textContent = label; }, 1800);
+    });
+  }
 }
 
 async function start() {

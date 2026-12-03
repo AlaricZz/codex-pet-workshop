@@ -143,11 +143,13 @@
     <section class="build" id="build" aria-labelledby="build-title">
       <div>
         <h2 id="build-title">Build your own</h2>
-        <p>Unzip the skill into your project’s <code>.agents/skills/</code> folder. Open the project in Codex and attach a GLB, glTF or Blender scene.</p>
-        <a class="text-link" href="https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip">Download the skill <span aria-hidden="true">↓</span></a>
+        <p>Run the install command in your project folder with Node.js. Then open the project in Codex and attach a GLB, glTF or Blender scene.</p>
+        <a class="text-link" href="https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip">Download the skill ZIP</a>
       </div>
       <div class="terminal">
-        <div class="term-head"><span>Codex</span><button id="copy" type="button" hidden>Copy prompt</button></div>
+        <div class="term-head"><span>Terminal</span><button type="button" data-copy="install-command" hidden>Copy command</button></div>
+        <pre><code id="install-command">npx skills add AlaricZz/codex-pet-workshop --skill model-to-codex-pet --agent codex</code></pre>
+        <div class="term-head"><span>Codex</span><button id="copy" type="button" data-copy="commands" hidden>Copy prompt</button></div>
         <pre><code id="commands">Use $model-to-codex-pet with my model.
 Give it a greeting that fits its character.
 Check the poses at desktop size and send me the pet ZIP.</code></pre>

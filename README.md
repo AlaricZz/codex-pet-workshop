@@ -2,7 +2,7 @@
 
 A Codex skill for turning an existing GLB, glTF or Blender scene into an animated desktop pet. It uses the model’s geometry and materials, renders a short pose sheet for review, and delivers a v2 pet ZIP with a motion preview. Blender runs during creation. The desktop pet plays a WebP sheet.
 
-[Download the skill](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip) · [Pet gallery](https://alariczz.github.io/codex-pet-workshop/#gallery) · [Try Bobbin](https://alariczz.github.io/codex-pet-workshop/#preview) · [中文](docs/README.zh-CN.md)
+[Install in Codex](#use-the-skill) · [Download ZIP](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip) · [Pet gallery](https://alariczz.github.io/codex-pet-workshop/#gallery) · [Try Bobbin](https://alariczz.github.io/codex-pet-workshop/#preview) · [中文](docs/README.zh-CN.md)
 
 ## Pet gallery
 
@@ -12,7 +12,15 @@ Pick a pet to watch its own move, from Baby Groot’s shoulder sway to Briar Fox
 
 ## Use the skill
 
-Open this checkout as a project in Codex. To use it elsewhere, copy the complete [model-to-codex-pet folder](.agents/skills/model-to-codex-pet) into the target project’s `.agents/skills/`. The release artifact `model-to-codex-pet.zip` extracts to that same folder. For user-wide discovery, put the folder in `~/.agents/skills/`. Open a chat in the target project and attach the model. [Codex skill locations](https://learn.chatgpt.com/docs/build-skills)
+Run this command from the folder you want to open in Codex. It uses Node.js and installs the skill in that project’s `.agents/skills/` directory.
+
+```sh
+npx skills add AlaricZz/codex-pet-workshop --skill model-to-codex-pet --agent codex
+```
+
+You can also open this checkout directly in Codex, or install manually by extracting the release ZIP into your project’s `.agents/skills/` directory. For access across projects, place the skill folder in `~/.agents/skills/`. [Skill folder](.agents/skills/model-to-codex-pet) · [Codex skill locations](https://learn.chatgpt.com/docs/build-skills)
+
+Open a chat in the project, attach your model and ask Codex to make the pet.
 
 > Use $model-to-codex-pet to make this model a desktop pet. Keep its materials, check that the wave and stride read at desktop size, and give me the ZIP and preview.
 

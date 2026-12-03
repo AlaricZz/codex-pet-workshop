@@ -136,6 +136,12 @@ async function main() {
     assert(await page.locator("#reset").isHidden());
     assert(!requests.some(r => r.method() !== "GET" && /^https?:/.test(r.url())));
     await checkGallery(page, requests);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(base).origin });
+    for (const [label, selector] of [["Copy command", "#install-command"], ["Copy prompt", "#commands"]]) {
+      await page.getByRole("button", { name: label, exact: true }).click();
+      await matches(page, `button[data-copy="${selector.slice(1)}"]`, "Copied");
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.locator(selector).textContent());
+    }
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     phone.on("pageerror", error => errors.push(error.message));

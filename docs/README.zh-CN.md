@@ -2,7 +2,7 @@
 
 `model-to-codex-pet` 是一个 Codex skill。提供 GLB、glTF 或 Blender 场景后，它会用原模型和材质渲染试片，检查动作，再交付桌宠 ZIP、动作 GIF 和视线图。桌面运行时播放 WebP 图集，Blender 只在制作时启动。
 
-[下载 skill](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip) · [桌宠作品展](https://alariczz.github.io/codex-pet-workshop/#gallery) · [在线试玩 Bobbin](https://alariczz.github.io/codex-pet-workshop/#preview) · [English](../README.md)
+[安装到 Codex](#安装和使用) · [下载 ZIP](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip) · [桌宠作品展](https://alariczz.github.io/codex-pet-workshop/#gallery) · [在线试玩 Bobbin](https://alariczz.github.io/codex-pet-workshop/#preview) · [English](../README.md)
 
 ## 桌宠作品展
 
@@ -12,7 +12,13 @@
 
 ## 安装和使用
 
-用 Codex 打开本仓库即可发现项目技能。也可以把完整的 [model-to-codex-pet 目录](../.agents/skills/model-to-codex-pet) 复制到自己的项目 `.agents/skills/` 下。分发包 `model-to-codex-pet.zip` 解压到这个位置后，应能看到 `.agents/skills/model-to-codex-pet/SKILL.md`。跨项目使用时，可把同一目录放在 `~/.agents/skills/` 下。[Codex 技能目录](https://learn.chatgpt.com/docs/build-skills)
+在准备交给 Codex 的项目目录里运行下面的命令。它使用 Node.js，把 skill 安装到当前项目的 `.agents/skills/` 下。
+
+```sh
+npx skills add AlaricZz/codex-pet-workshop --skill model-to-codex-pet --agent codex
+```
+
+也可以用 Codex 直接打开本仓库，或下载 ZIP 后解压到项目的 `.agents/skills/` 下。需要在多个项目中使用时，把技能目录放进 `~/.agents/skills/`。[技能源码](../.agents/skills/model-to-codex-pet) · [Codex 技能目录](https://learn.chatgpt.com/docs/build-skills)
 
 在目标项目中打开聊天，附上模型，输入：
 
