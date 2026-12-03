@@ -27,6 +27,27 @@ async function matches(page, selector, text) {
   await page.waitForFunction(([s, t]) => document.querySelector(s).textContent.includes(t), [selector, text]);
 }
 
+async function checkGallery(page, requests) {
+  const cards = page.locator("#gallery figure");
+  assert(await cards.count() > 1);
+  assert(!requests.some(request => request.url().endsWith("-motion.webp")));
+  for (const card of await cards.all()) {
+    const play = card.getByRole("button", { name: /^Play / });
+    await play.click();
+    await card.locator("img").evaluate(img => img.decode());
+    assert(await card.locator("img").evaluate(img => img.currentSrc.endsWith("-motion.webp") && img.naturalWidth === 192));
+    assert(await card.getByRole("button", { name: /^Stop / }).isVisible());
+    assert.equal(await page.locator("#gallery .playing").count(), 1);
+  }
+  const last = cards.last();
+  await last.getByRole("button").press("Space");
+  assert(await last.getByRole("button", { name: /^Play / }).isVisible());
+  assert(!(await last.locator("img").getAttribute("src")).endsWith("-motion.webp"));
+  await last.getByRole("button").press("Enter");
+  await page.locator("header").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => !document.querySelector("#gallery .playing"));
+}
+
 async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined });
   try {
@@ -114,6 +135,7 @@ async function main() {
     await matches(page, "#pet-name", "Bobbin");
     assert(await page.locator("#reset").isHidden());
     assert(!requests.some(r => r.method() !== "GET" && /^https?:/.test(r.url())));
+    await checkGallery(page, requests);
 
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     phone.on("pageerror", error => errors.push(error.message));
@@ -134,8 +156,14 @@ async function main() {
     const parked = await phone.locator("#readout").innerText();
     await phone.waitForTimeout(360);
     assert.equal(await phone.locator("#readout").innerText(), parked);
+    const galleryPet = phone.locator("#pet-flamingo");
+    await galleryPet.getByRole("button", { name: /^Play / }).tap();
+    assert(await galleryPet.getByRole("button", { name: /^Stop / }).isVisible());
+    await galleryPet.locator("img").evaluate(img => img.decode());
+    await galleryPet.getByRole("button").tap();
+    assert(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
-    console.log("Passed actions, gaze, native ZIP/local atlas, local error recovery, touch, reduced motion and offscreen pause.");
+    console.log("Passed actions, gaze, local imports, gallery playback, keyboard, touch, reduced motion and offscreen pause.");
   } finally { await browser.close(); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

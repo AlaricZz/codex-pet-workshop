@@ -2,7 +2,13 @@
 
 `model-to-codex-pet` 是一个 Codex skill。提供 GLB、glTF 或 Blender 场景后，它会用原模型和材质渲染试片，检查动作，再交付桌宠 ZIP、动作 GIF 和视线图。桌面运行时播放 WebP 图集，Blender 只在制作时启动。
 
-[下载 skill](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip) · [在线试玩 Bobbin](https://alariczz.github.io/codex-pet-workshop/) · [English](../README.md)
+[下载 skill](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip) · [桌宠作品展](https://alariczz.github.io/codex-pet-workshop/#gallery) · [在线试玩 Bobbin](https://alariczz.github.io/codex-pet-workshop/#preview) · [English](../README.md)
+
+## 桌宠作品展
+
+[![七只桌宠：Bobbin、Pocket Mark 42、小格鲁特、火烈鸟、反浩克、Briar Fox 和迈尔斯·莫拉莱斯。](gallery/overview.webp)](https://alariczz.github.io/codex-pet-workshop/#gallery)
+
+点开角色就能看它的代表动作。小格鲁特会左右摆肩，Briar Fox 听到动静会停步回头。每段动画都取自对应的桌宠成品。[在线点播七只桌宠](https://alariczz.github.io/codex-pet-workshop/#gallery) · [模型作者与素材署名](gallery/CREDITS.md)
 
 ## 安装和使用
 

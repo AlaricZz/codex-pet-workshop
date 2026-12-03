@@ -2,9 +2,13 @@
 
 A Codex skill for turning an existing GLB, glTF or Blender scene into an animated desktop pet. It uses the model’s geometry and materials, renders a short pose sheet for review, and delivers a v2 pet ZIP with a motion preview. Blender runs during creation. The desktop pet plays a WebP sheet.
 
-[Download the skill](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip) · [Try Bobbin in your browser](https://alariczz.github.io/codex-pet-workshop/) · [中文](docs/README.zh-CN.md)
+[Download the skill](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/model-to-codex-pet.zip) · [Pet gallery](https://alariczz.github.io/codex-pet-workshop/#gallery) · [Try Bobbin](https://alariczz.github.io/codex-pet-workshop/#preview) · [中文](docs/README.zh-CN.md)
 
-![Bobbin, an original cable-repair robot, walking, waving and looking around](docs/bobbin.gif)
+## Pet gallery
+
+[![Seven desktop pets: Bobbin, Pocket Mark 42, Baby Groot, Flamingo, Hulkbuster, Briar Fox and Miles Morales.](docs/gallery/overview.webp)](https://alariczz.github.io/codex-pet-workshop/#gallery)
+
+Pick a pet to watch its own move, from Baby Groot’s shoulder sway to Briar Fox turning toward a sound. Each clip comes from the finished desktop animation. [Play the seven clips](https://alariczz.github.io/codex-pet-workshop/#gallery) · [Models and artwork credits](docs/gallery/CREDITS.md)
 
 ## Use the skill
 
@@ -26,7 +30,7 @@ For a character concept or reference illustration, the desktop app’s `hatch-pe
 
 The skill includes the [original editable Bobbin model](.agents/skills/model-to-codex-pet/assets/bobbin), a cable-repair robot with a swiveling head and mechanical grippers. Ask Codex to try it before bringing your own character. To try the finished pet, extract [Bobbin’s pet ZIP](https://github.com/AlaricZz/codex-pet-workshop/releases/latest/download/bobbin.zip) into the Codex pets directory and refresh **Settings → Pets**.
 
-The [browser preview](https://alariczz.github.io/codex-pet-workshop/) plays Bobbin and can open a local v2 pet ZIP or atlas. Pointer tracking and the direction slider use the sixteen gaze cells. Model construction and visual corrections take place in Codex and Blender.
+The browser preview plays Bobbin and can open a local v2 pet ZIP or atlas. Pointer tracking and the direction slider use the sixteen gaze cells. Model construction and visual corrections take place in Codex and Blender. [Open the player](https://alariczz.github.io/codex-pet-workshop/#preview) · [Bobbin in motion (GIF)](docs/bobbin.gif)
 
 ## Develop and package
 
